@@ -2,6 +2,532 @@
 openapi: 3.1.0
 info:
   title: RAG CHATBOT_Final
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /admin/audit-logs:
+    get:
+      summary: Authorised admin review of query activity in chronological order.
+      description: Authorised admin review of query activity in chronological order.
+      operationId: get_admin_audit_logs
+      parameters: []
+      responses:
+        '200':
+          description: '[{user,occurred_at,question,cited_document_ids}]'
+      security:
+      - bearerAuth: []
+  /admin/documents:
+    get:
+      summary: Admin view of all documents with name, upload date and processing status.
+      description: Admin view of all documents with name, upload date and processing
+        status.
+      operationId: get_admin_documents
+      parameters: []
+      responses:
+        '200':
+          description: '[{id,name,upload_date,status,role_teams}]'
+      security:
+      - bearerAuth: []
+  /admin/documents/{id}:
+    patch:
+      summary: Update document metadata and role/team tags; updated tags apply to
+        later queries.
+      description: Update document metadata and role/team tags; updated tags apply
+        to later queries.
+      operationId: patch_admin_documents_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{name?, role_team_ids?}'
+      responses:
+        '200':
+          description: '{id,...}'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a document and its chunks so its content is no longer retrievable.
+      description: Delete a document and its chunks so its content is no longer retrievable.
+      operationId: delete_admin_documents_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{status}'
+      security:
+      - bearerAuth: []
+  /admin/documents/{id}/retry:
+    post:
+      summary: Re-enqueue ingestion for a failed document.
+      description: Re-enqueue ingestion for a failed document.
+      operationId: post_admin_documents_id_retry
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: none
+      responses:
+        '200':
+          description: 202 {id,status}
+      security:
+      - bearerAuth: []
+  /admin/users:
+    get:
+      summary: Admin list of users with roles and active status.
+      description: Admin list of users with roles and active status.
+      operationId: get_admin_users
+      parameters: []
+      responses:
+        '200':
+          description: '[{id,email,is_active,roles}]'
+      security:
+      - bearerAuth: []
+  /admin/users/{id}:
+    patch:
+      summary: Admin update of a user's role/team memberships or active status; deactivation
+        revokes active sessions.
+      description: Admin update of a user's role/team memberships or active status;
+        deactivation revokes active sessions.
+      operationId: patch_admin_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{is_active?, role_team_ids?}'
+      responses:
+        '200':
+          description: '{id,...}'
+      security:
+      - bearerAuth: []
+  /auth/login:
+    post:
+      summary: Email/password sign-in. Returns an opaque session token in the body
+        on success; generic error that does not reveal wheth
+      description: Email/password sign-in. Returns an opaque session token in the
+        body on success; generic error that does not reveal whether the email exists
+        on failure.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{email, password}'
+      responses:
+        '200':
+          description: '{token, user:{id,email,display_name,is_admin,roles}}'
+  /auth/logout:
+    post:
+      summary: Revoke the current session server-side.
+      description: Revoke the current session server-side.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: none
+      responses:
+        '200':
+          description: '{status}'
+      security:
+      - bearerAuth: []
+  /auth/me:
+    get:
+      summary: Return the current user profile and role/team memberships; validates
+        session expiry/revocation.
+      description: Return the current user profile and role/team memberships; validates
+        session expiry/revocation.
+      operationId: get_auth_me
+      parameters: []
+      responses:
+        '200':
+          description: '{id,email,display_name,is_admin,roles}'
+      security:
+      - bearerAuth: []
+  /auth/sso/callback:
+    post:
+      summary: Exchange the Entra authorization code, provision/match the user, and
+        issue a session token in the body.
+      description: Exchange the Entra authorization code, provision/match the user,
+        and issue a session token in the body.
+      operationId: post_auth_sso_callback
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{code, state}'
+      responses:
+        '200':
+          description: '{token, user}'
+  /auth/sso/login:
+    get:
+      summary: Begin Entra ID OIDC sign-in; redirects to the Microsoft authorize endpoint.
+      description: Begin Entra ID OIDC sign-in; redirects to the Microsoft authorize
+        endpoint.
+      operationId: get_auth_sso_login
+      parameters: []
+      responses:
+        '200':
+          description: 302 redirect to Entra
+  /chat:
+    post:
+      summary: 'Ask a question: retrieves permitted chunks, generates a grounded answer
+        with citations, saves to history, writes an audi'
+      description: 'Ask a question: retrieves permitted chunks, generates a grounded
+        answer with citations, saves to history, writes an audit entry. Returns a
+        not-found-in-documents message when nothing permitted is relevant.'
+      operationId: post_chat
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{question, conversation_id?}'
+      responses:
+        '200':
+          description: '{conversation_id, answer, citations:[{document_id,document_name,section}]}'
+      security:
+      - bearerAuth: []
+  /conversations:
+    get:
+      summary: List the signed-in user's own conversations.
+      description: List the signed-in user's own conversations.
+      operationId: get_conversations
+      parameters: []
+      responses:
+        '200':
+          description: '[{id,title,created_at}]'
+      security:
+      - bearerAuth: []
+  /conversations/{id}:
+    get:
+      summary: Return messages and citations for the user's own conversation (owner-only).
+      description: Return messages and citations for the user's own conversation (owner-only).
+      operationId: get_conversations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '{id,messages:[{role,content,citations}]}'
+      security:
+      - bearerAuth: []
+  /documents:
+    get:
+      summary: 'Document library for the signed-in user: documents tagged to their
+        roles/teams, by name.'
+      description: 'Document library for the signed-in user: documents tagged to their
+        roles/teams, by name.'
+      operationId: get_documents
+      parameters: []
+      responses:
+        '200':
+          description: '[{id,name,upload_date}]'
+      security:
+      - bearerAuth: []
+    post:
+      summary: Admin upload of PDF/Word/text; validates type, stores encrypted in
+        S3, creates queued document with tags, enqueues inges
+      description: Admin upload of PDF/Word/text; validates type, stores encrypted
+        in S3, creates queued document with tags, enqueues ingestion, returns immediately.
+      operationId: post_documents
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'multipart: file, role_team_ids[]'
+      responses:
+        '200':
+          description: 202 {id,status}
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: string
+        password_hash:
+          type: string
+        auth_provider:
+          type: string
+        entra_oid:
+          type: string
+        is_admin:
+          type: boolean
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - auth_provider
+      - is_admin
+      - is_active
+      - created_at
+    role_teams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+      required:
+      - id
+      - name
+    user_role_teams:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role_team_id:
+          type: string
+          format: uuid
+      required:
+      - user_id
+      - role_team_id
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_active_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token_hash
+      - created_at
+      - last_active_at
+      - expires_at
+    documents:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        original_filename:
+          type: string
+        file_type:
+          type: string
+        s3_key:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+        error_message:
+          type: string
+        uploaded_by:
+          type: string
+          format: uuid
+        upload_date:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - original_filename
+      - file_type
+      - s3_key
+      - status
+      - version
+      - uploaded_by
+      - upload_date
+    document_role_teams:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        role_team_id:
+          type: string
+          format: uuid
+      required:
+      - document_id
+      - role_team_id
+    document_chunks:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        document_id:
+          type: string
+          format: uuid
+        chunk_index:
+          type: integer
+        section:
+          type: string
+        content:
+          type: string
+        embedding:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - document_id
+      - chunk_index
+      - content
+      - embedding
+      - created_at
+    conversations:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - created_at
+    messages:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - conversation_id
+      - role
+      - content
+      - created_at
+    message_citations:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        message_id:
+          type: string
+          format: uuid
+        document_id:
+          type: string
+          format: uuid
+        chunk_id:
+          type: string
+          format: uuid
+        section:
+          type: string
+      required:
+      - id
+      - message_id
+      - document_id
+    audit_logs:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        occurred_at:
+          type: string
+          format: date-time
+        question:
+          type: string
+        answer:
+          type: string
+        cited_document_ids:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+      required:
+      - id
+      - user_id
+      - occurred_at
+      - question
