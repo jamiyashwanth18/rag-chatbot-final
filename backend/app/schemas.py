@@ -30,3 +30,62 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class SsoCallbackRequest(ApiModel):
+    """Body of POST /auth/sso/callback: the Entra ID OIDC authorization code."""
+
+    code: str
+    state: str | None = None
+
+
+class AdminUserRead(ApiModel):
+    """One row of GET /admin/users, and what PATCH /admin/users/{id} returns.
+
+    `role_teams` is the user's current role/team membership (role_teams.name), as it
+    stands right after the request: retrieval for this user's next question is
+    restricted to documents tagged to these names (AC-008, AC-010).
+    """
+
+    id: str
+    email: str
+    role_teams: list[str]
+    active: bool
+
+
+class AdminUserListResponse(ApiModel):
+    users: list[AdminUserRead]
+
+
+class AdminUserUpdateRequest(ApiModel):
+    """Body of PATCH /admin/users/{id}.
+
+    Both fields are optional so an admin can change just one of them; omitting a field
+    leaves it as it is. Setting `active` to false deactivates the user, which revokes
+    their active sessions.
+    """
+
+    role_teams: list[str] | None = None
+    active: bool | None = None
+
+
+class MeResponse(ApiModel):
+    """What GET /auth/me returns: the signed-in user's profile and current role/team
+    membership (role_teams.name), read fresh so a membership change takes effect on the
+    very next call (AC-010). Reaching this endpoint at all already proves the session is
+    still valid: not signed out (AC-005), not expired from inactivity (AC-006), and the
+    owning user not since deactivated (AC-007).
+    """
+
+    id: str
+    email: str
+    role: str
+    role_teams: list[str]
+
+
+class LogoutResponse(ApiModel):
+    """What POST /auth/logout returns: confirmation that the current session was
+    revoked server-side, so the same token is rejected by every later request (AC-005).
+    """
+
+    revoked: bool = True

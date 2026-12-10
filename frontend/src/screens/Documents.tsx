@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -8,9 +8,8 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Badge, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, FileText, Clock, CheckCircle } = Icons;
 
 const MY_TEAMS = ["Field Operations", "Safety and Compliance"];
@@ -177,8 +176,7 @@ export default function Screen() {
     border: "1px solid " + hairline,
     borderRadius: brand.radius,
   };
-  const focus =
-    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
   const refresh = function () {
     if (tableState === "loading") return;
@@ -234,8 +232,8 @@ export default function Screen() {
               Document library
             </h1>
             <p className="mt-2 text-[15px] leading-relaxed" style={{ color: muted }}>
-              Everything the assistant is allowed to answer from for you. Nothing
-              outside this list is quoted, cited or used.
+              Everything the assistant is allowed to answer from for you. Nothing outside this list
+              is quoted, cited or used.
             </p>
           </div>
           <Button
@@ -254,10 +252,7 @@ export default function Screen() {
           </Button>
         </div>
 
-        <div
-          className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
-          style={panel}
-        >
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3" style={panel}>
           <div className="flex flex-wrap items-center gap-2">
             <span className={label} style={{ color: muted }}>
               Your teams
@@ -303,8 +298,8 @@ export default function Screen() {
             style={{ color: accent }}
           >
             <CheckCircle size={14} aria-hidden="true" />
-            Fleet fuel card policy was added by Rosa Jimenez. It is queued for
-            indexing and cannot be cited yet.
+            Fleet fuel card policy was added by Rosa Jimenez. It is queued for indexing and cannot
+            be cited yet.
           </p>
         ) : null}
       </header>
@@ -319,12 +314,8 @@ export default function Screen() {
             >
               Available to you
             </h2>
-            <p
-              className="text-[13px]"
-              style={{ color: muted, fontVariantNumeric: "tabular-nums" }}
-            >
-              {readyCount} searchable of {docs.length}, {sectionCount} sections
-              indexed
+            <p className="text-[13px]" style={{ color: muted, fontVariantNumeric: "tabular-nums" }}>
+              {readyCount} searchable of {docs.length}, {sectionCount} sections indexed
             </p>
           </div>
           <div className="mt-4" style={panel}>
@@ -342,29 +333,20 @@ export default function Screen() {
             />
           </div>
           <p className="mt-4 text-[13px] leading-relaxed" style={{ color: muted }}>
-            Documents tagged only to teams you are not in never appear here, and the
-            assistant will not quote them. To widen your access, ask your
-            administrator to add you to the team.
+            Documents tagged only to teams you are not in never appear here, and the assistant will
+            not quote them. To widen your access, ask your administrator to add you to the team.
           </p>
         </section>
 
         <aside aria-labelledby="detail-heading">
-          <h2
-            id="detail-heading"
-            className="text-[20px]"
-            style={{ fontFamily: brand.fontHeading }}
-          >
+          <h2 id="detail-heading" className="text-[20px]" style={{ fontFamily: brand.fontHeading }}>
             Document details
           </h2>
           <div className="mt-4">
             {selected ? (
               <div key={selected.id} className="velvet-rise p-5" style={panel}>
                 <div className="flex items-start gap-3">
-                  <FileText
-                    size={18}
-                    aria-hidden="true"
-                    style={{ color: accent, marginTop: 2 }}
-                  />
+                  <FileText size={18} aria-hidden="true" style={{ color: accent, marginTop: 2 }} />
                   <div>
                     <h3
                       className="text-[18px] leading-snug"
@@ -444,14 +426,13 @@ export default function Screen() {
                       );
                     })}
                     <li className="text-[13px]" style={{ color: muted }}>
-                      and {selected.chunks - selected.sections.length} more sections
-                      indexed.
+                      and {selected.chunks - selected.sections.length} more sections indexed.
                     </li>
                   </ul>
                 ) : (
                   <p className="mt-3 text-[14px] leading-relaxed" style={{ color: muted }}>
-                    Still being prepared. Answers will not draw on this document until
-                    indexing finishes, usually within a few minutes of upload.
+                    Still being prepared. Answers will not draw on this document until indexing
+                    finishes, usually within a few minutes of upload.
                   </p>
                 )}
 

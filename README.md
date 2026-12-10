@@ -29,3 +29,13 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+Signing out (`POST /auth/logout`) and `GET /auth/me` both work against a server-side
+session: a session ends on sign-out, after `SESSION_INACTIVITY_MINUTES` of inactivity
+(15 by default, see `.env.example`), or the moment an admin deactivates its user.
+
+Email/password sign-in works with no further setup. Entra ID (Microsoft) SSO
+(`GET /auth/sso/login`, `POST /auth/sso/callback`) also needs `ENTRA_TENANT_ID`,
+`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and `ENTRA_REDIRECT_URI` set (see
+`.env.example`); without them the authorize URL still builds, but the identity
+provider refuses the exchange.

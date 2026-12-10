@@ -7,10 +7,11 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken, isUnauthorizedResponse } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Textarea, Label, Table, Avatar, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Plus, FileText, Clock, AlertCircle, CheckCircle } = Icons;
 
 // Chat: grounded Q&A with source citations, plus the conversation history rail.
@@ -31,15 +32,27 @@ const CONVERSATIONS = [
     meta: "4 messages",
     badge: "Today",
     messages: [
-      { id: "m1", role: "user", content: "What are the gas test limits before entering a confined space?" },
+      {
+        id: "m1",
+        role: "user",
+        content: "What are the gas test limits before entering a confined space?",
+      },
       {
         id: "m2",
         role: "assistant",
         content:
           "Entry is permitted only when the atmosphere tests inside all four limits: oxygen between 19.5 and 23.5 percent [1], flammable gas below 5 percent LEL [1], carbon monoxide below 30 ppm [2], and hydrogen sulphide below 10 ppm [2]. Test from outside the space, top to bottom, and repeat the test every 30 minutes while anyone is inside [1].",
         citations: [
-          { n: 1, doc: "Confined Space Entry Procedure v4.2", sec: "Section 6.3, Atmospheric testing, page 14" },
-          { n: 2, doc: "Gas Detection Standard, Hale Water", sec: "Table 2, Exposure limits, page 7" },
+          {
+            n: 1,
+            doc: "Confined Space Entry Procedure v4.2",
+            sec: "Section 6.3, Atmospheric testing, page 14",
+          },
+          {
+            n: 2,
+            doc: "Gas Detection Standard, Hale Water",
+            sec: "Table 2, Exposure limits, page 7",
+          },
         ],
       },
       { id: "m3", role: "user", content: "How often must the detector be bump tested?" },
@@ -48,7 +61,13 @@ const CONVERSATIONS = [
         role: "assistant",
         content:
           "Bump test before every shift the detector is used on, and record the result in the site log [1]. Full calibration is due every 180 days, or straight away if a bump test fails [1].",
-        citations: [{ n: 1, doc: "Gas Detection Standard, Hale Water", sec: "Section 4.1, Bump testing, page 5" }],
+        citations: [
+          {
+            n: 1,
+            doc: "Gas Detection Standard, Hale Water",
+            sec: "Section 4.1, Bump testing, page 5",
+          },
+        ],
       },
     ],
   },
@@ -59,15 +78,27 @@ const CONVERSATIONS = [
     meta: "2 messages",
     badge: "Yesterday",
     messages: [
-      { id: "m1", role: "user", content: "Can we re-energise the line once a pole top rescue is finished?" },
+      {
+        id: "m1",
+        role: "user",
+        content: "Can we re-energise the line once a pole top rescue is finished?",
+      },
       {
         id: "m2",
         role: "assistant",
         content:
           "No. The circuit stays isolated and earthed until the rescue is closed out and the responsible person issues a new access permit [1]. The original permit is void the moment emergency access is taken [2].",
         citations: [
-          { n: 1, doc: "Pole Top Rescue Bulletin 2026-03", sec: "Section 3, After the rescue, page 2" },
-          { n: 2, doc: "LV and HV Switching Manual, revision 9", sec: "Clause 11.4, Permit cancellation, page 62" },
+          {
+            n: 1,
+            doc: "Pole Top Rescue Bulletin 2026-03",
+            sec: "Section 3, After the rescue, page 2",
+          },
+          {
+            n: 2,
+            doc: "LV and HV Switching Manual, revision 9",
+            sec: "Clause 11.4, Permit cancellation, page 62",
+          },
         ],
       },
     ],
@@ -79,14 +110,22 @@ const CONVERSATIONS = [
     meta: "2 messages",
     badge: "Mon",
     messages: [
-      { id: "m1", role: "user", content: "What PPE do I need for switching an 11 kV ring main unit?" },
+      {
+        id: "m1",
+        role: "user",
+        content: "What PPE do I need for switching an 11 kV ring main unit?",
+      },
       {
         id: "m2",
         role: "assistant",
         content:
           "Arc rated coverall at 12 cal/cm2 or above, Class 2 insulating gloves worn with leather overgloves, a face shield rated to the same arc level, and switching boots [1]. Gloves must carry an electrical test date inside the last 6 months, or they are taken out of service [2].",
         citations: [
-          { n: 1, doc: "LV and HV Switching Manual, revision 9", sec: "Clause 7.2, Personal protective equipment, page 41" },
+          {
+            n: 1,
+            doc: "LV and HV Switching Manual, revision 9",
+            sec: "Clause 7.2, Personal protective equipment, page 41",
+          },
           { n: 2, doc: "PPE Standard, Hale Water", sec: "Section 9, Insulating gloves, page 22" },
         ],
       },
@@ -105,7 +144,13 @@ const CONVERSATIONS = [
         role: "assistant",
         content:
           "Use a proprietary ladder mat or a timber sole plate at least 300 mm wide, then tie off at the stiles before climbing above 3 m [1]. A second worker footing the ladder is not a substitute for tying off on soft ground [1].",
-        citations: [{ n: 1, doc: "Working at Height Procedure v3.1", sec: "Section 5.4, Ladder footing, page 11" }],
+        citations: [
+          {
+            n: 1,
+            doc: "Working at Height Procedure v3.1",
+            sec: "Section 5.4, Ladder footing, page 11",
+          },
+        ],
       },
     ],
   },
@@ -116,7 +161,11 @@ const CONVERSATIONS = [
     meta: "2 messages",
     badge: "Thu",
     messages: [
-      { id: "m1", role: "user", content: "What is the overtime rate for a callout after midnight?" },
+      {
+        id: "m1",
+        role: "user",
+        content: "What is the overtime rate for a callout after midnight?",
+      },
       {
         id: "m2",
         role: "assistant",
@@ -139,7 +188,13 @@ const CONVERSATIONS = [
         role: "assistant",
         content:
           "Shoring, benching or a trench box is required at 1.5 m or deeper, and at any depth where the face shows loose backfill, water seepage or nearby traffic loading [1].",
-        citations: [{ n: 1, doc: "Excavation and Ground Works Procedure v2.6", sec: "Section 4.2, Support of excavations, page 9" }],
+        citations: [
+          {
+            n: 1,
+            doc: "Excavation and Ground Works Procedure v2.6",
+            sec: "Section 4.2, Support of excavations, page 9",
+          },
+        ],
       },
     ],
   },
@@ -151,8 +206,16 @@ const ANSWERS = [
     content:
       "Oxygen must read between 19.5 and 23.5 percent, flammable gas below 5 percent LEL, and the space must be re-tested every 30 minutes while occupied [1]. If any reading sits outside those limits, withdraw and ventilate before a further test [2].",
     citations: [
-      { n: 1, doc: "Confined Space Entry Procedure v4.2", sec: "Section 6.3, Atmospheric testing, page 14" },
-      { n: 2, doc: "Gas Detection Standard, Hale Water", sec: "Section 5.2, Failed readings, page 8" },
+      {
+        n: 1,
+        doc: "Confined Space Entry Procedure v4.2",
+        sec: "Section 6.3, Atmospheric testing, page 14",
+      },
+      {
+        n: 2,
+        doc: "Gas Detection Standard, Hale Water",
+        sec: "Section 5.2, Failed readings, page 8",
+      },
     ],
   },
   {
@@ -160,7 +223,11 @@ const ANSWERS = [
     content:
       "Arc rated coverall at 12 cal/cm2 or above, Class 2 insulating gloves with leather overgloves, and a matching face shield [1]. Gloves need an electrical test date inside the last 6 months [2].",
     citations: [
-      { n: 1, doc: "LV and HV Switching Manual, revision 9", sec: "Clause 7.2, Personal protective equipment, page 41" },
+      {
+        n: 1,
+        doc: "LV and HV Switching Manual, revision 9",
+        sec: "Clause 7.2, Personal protective equipment, page 41",
+      },
       { n: 2, doc: "PPE Standard, Hale Water", sec: "Section 9, Insulating gloves, page 22" },
     ],
   },
@@ -168,16 +235,19 @@ const ANSWERS = [
     match: /ladder|height|harness|fall/i,
     content:
       "Tie off at the stiles before climbing above 3 m, and use a sole plate on soft ground [1]. A harness is required on any platform without a guard rail [1].",
-    citations: [{ n: 1, doc: "Working at Height Procedure v3.1", sec: "Section 5.4, Ladder footing, page 11" }],
+    citations: [
+      {
+        n: 1,
+        doc: "Working at Height Procedure v3.1",
+        sec: "Section 5.4, Ladder footing, page 11",
+      },
+    ],
   },
 ];
 
 function Sources({ citations }) {
   return (
-    <div
-      className="mt-4 pl-4"
-      style={{ borderLeft: `2px solid ${brand.accentColor}` }}
-    >
+    <div className="mt-4 pl-4" style={{ borderLeft: `2px solid ${brand.accentColor}` }}>
       <h3
         className="text-[11px] font-semibold uppercase tracking-[0.14em]"
         style={{ color: brand.accentColor }}
@@ -229,7 +299,7 @@ function Body({ content }) {
           </sup>
         ) : (
           <React.Fragment key={i}>{part}</React.Fragment>
-        )
+        ),
       )}
     </p>
   );
@@ -251,6 +321,35 @@ export default function Screen() {
   const timers = React.useRef([]);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // AC-006/AC-007: a session can go bad between page loads -- inactivity timeout or an
+  // admin deactivating the account -- so the next request the user makes (here, loading
+  // the chatbot) has to notice and send them back to sign in rather than show a working
+  // screen against a session the server has already ended.
+  React.useEffect(() => {
+    let cancelled = false;
+    api.GET("/auth/me").then(({ response }) => {
+      if (cancelled) return;
+      if (isUnauthorizedResponse(response)) {
+        clearSessionToken();
+        navigate("sign-in");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
+  // AC-005: signing out ends the session server-side, not just on this device, so it is
+  // no longer valid for anyone who might still have the token.
+  const signOut = React.useCallback(async () => {
+    try {
+      await api.POST("/auth/logout");
+    } finally {
+      clearSessionToken();
+      navigate("sign-in");
+    }
+  }, [navigate]);
 
   const active = CONVERSATIONS.find((c) => c.id === activeId);
   const title = state === "empty" ? "New question" : active ? active.title : "New question";
@@ -319,7 +418,11 @@ export default function Screen() {
   return (
     <div
       className="min-h-full p-6 lg:p-8"
-      style={{ backgroundColor: brand.backgroundColor, color: brand.primaryColor, fontFamily: brand.fontBody }}
+      style={{
+        backgroundColor: brand.backgroundColor,
+        color: brand.primaryColor,
+        fontFamily: brand.fontBody,
+      }}
     >
       <style>{css}</style>
 
@@ -329,13 +432,19 @@ export default function Screen() {
             Chat
           </h1>
           <p className="mt-1 max-w-xl text-[15px] leading-6" style={{ color: brand.neutralColor }}>
-            Answers are written only from documents cleared for your teams: Field Operations and Safety.
+            Answers are written only from documents cleared for your teams: Field Operations and
+            Safety.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span
             className="flex h-11 items-center gap-2 px-3 text-[13px]"
-            style={{ border: `1px solid ${line}`, borderRadius: brand.radius, color: brand.neutralColor, fontVariantNumeric: "tabular-nums" }}
+            style={{
+              border: `1px solid ${line}`,
+              borderRadius: brand.radius,
+              color: brand.neutralColor,
+              fontVariantNumeric: "tabular-nums",
+            }}
           >
             <Clock size={14} aria-hidden="true" /> Session ends in 24 min of no activity
           </span>
@@ -347,8 +456,12 @@ export default function Screen() {
               <Button
                 size="sm"
                 className="v-focus h-11"
-                style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor, borderRadius: brand.radius }}
-                onClick={() => navigate("sign-in")}
+                style={{
+                  backgroundColor: brand.accentColor,
+                  color: brand.backgroundColor,
+                  borderRadius: brand.radius,
+                }}
+                onClick={signOut}
               >
                 Sign out
               </Button>
@@ -366,7 +479,11 @@ export default function Screen() {
             <Button
               variant="ghost"
               className="v-focus h-11"
-              style={{ border: `1px solid ${line}`, borderRadius: brand.radius, color: brand.primaryColor }}
+              style={{
+                border: `1px solid ${line}`,
+                borderRadius: brand.radius,
+                color: brand.primaryColor,
+              }}
               onClick={() => setConfirmSignOut(true)}
             >
               Sign out
@@ -377,16 +494,34 @@ export default function Screen() {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* Thread */}
-        <section aria-labelledby="thread-heading" style={{ border: `1px solid ${line}`, borderRadius: brand.radius, backgroundColor: panel }}>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4" style={{ borderBottom: `1px solid ${line}` }}>
-            <h2 id="thread-heading" className="text-[20px]" style={{ fontFamily: brand.fontHeading }}>
+        <section
+          aria-labelledby="thread-heading"
+          style={{
+            border: `1px solid ${line}`,
+            borderRadius: brand.radius,
+            backgroundColor: panel,
+          }}
+        >
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
+            style={{ borderBottom: `1px solid ${line}` }}
+          >
+            <h2
+              id="thread-heading"
+              className="text-[20px]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               {title}
             </h2>
             <Button
               variant="ghost"
               size="sm"
               className="v-focus h-11"
-              style={{ border: `1px solid ${line}`, borderRadius: brand.radius, color: brand.primaryColor }}
+              style={{
+                border: `1px solid ${line}`,
+                borderRadius: brand.radius,
+                color: brand.primaryColor,
+              }}
               onClick={startNew}
             >
               <Plus size={14} aria-hidden="true" /> New question
@@ -399,23 +534,55 @@ export default function Screen() {
                 <span className="sr-only">Opening the conversation</span>
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="space-y-2">
-                    <div className="h-4 w-1/3 animate-pulse" style={{ backgroundColor: alpha(brand.neutralColor, 0.18), borderRadius: brand.radius }} />
-                    <div className="h-4 w-full animate-pulse" style={{ backgroundColor: alpha(brand.neutralColor, 0.12), borderRadius: brand.radius }} />
-                    <div className="h-4 w-4/5 animate-pulse" style={{ backgroundColor: alpha(brand.neutralColor, 0.12), borderRadius: brand.radius }} />
+                    <div
+                      className="h-4 w-1/3 animate-pulse"
+                      style={{
+                        backgroundColor: alpha(brand.neutralColor, 0.18),
+                        borderRadius: brand.radius,
+                      }}
+                    />
+                    <div
+                      className="h-4 w-full animate-pulse"
+                      style={{
+                        backgroundColor: alpha(brand.neutralColor, 0.12),
+                        borderRadius: brand.radius,
+                      }}
+                    />
+                    <div
+                      className="h-4 w-4/5 animate-pulse"
+                      style={{
+                        backgroundColor: alpha(brand.neutralColor, 0.12),
+                        borderRadius: brand.radius,
+                      }}
+                    />
                   </div>
                 ))}
               </div>
             ) : state === "error" ? (
-              <div className="py-6" style={{ borderLeft: `2px solid ${brand.accentColor}`, paddingLeft: 16 }}>
-                <h3 className="flex items-center gap-2 text-[17px]" style={{ fontFamily: brand.fontHeading }}>
+              <div
+                className="py-6"
+                style={{ borderLeft: `2px solid ${brand.accentColor}`, paddingLeft: 16 }}
+              >
+                <h3
+                  className="flex items-center gap-2 text-[17px]"
+                  style={{ fontFamily: brand.fontHeading }}
+                >
                   <AlertCircle size={16} aria-hidden="true" /> Retrieval timed out
                 </h3>
-                <p className="mt-2 max-w-md text-[15px] leading-7" style={{ color: brand.neutralColor }}>
-                  The search over your permitted documents did not come back in time. Your question is still in the box below, so you can send it again.
+                <p
+                  className="mt-2 max-w-md text-[15px] leading-7"
+                  style={{ color: brand.neutralColor }}
+                >
+                  The search over your permitted documents did not come back in time. Your question
+                  is still in the box below, so you can send it again.
                 </p>
                 <Button
                   className="v-focus mt-4 h-11"
-                  style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor, borderRadius: brand.radius }}
+                  style={{
+                    backgroundColor: brand.accentColor,
+                    color: brand.backgroundColor,
+                    borderRadius: brand.radius,
+                  }}
                   onClick={() => {
                     setDraft(SUGGESTION);
                     setState("ready");
@@ -431,7 +598,11 @@ export default function Screen() {
                 action={
                   <Button
                     className="v-focus h-11"
-                    style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor, borderRadius: brand.radius }}
+                    style={{
+                      backgroundColor: brand.accentColor,
+                      color: brand.backgroundColor,
+                      borderRadius: brand.radius,
+                    }}
                     onClick={() => ask(SUGGESTION)}
                   >
                     Try: gas test limits
@@ -454,14 +625,18 @@ export default function Screen() {
                       </div>
                     ) : (
                       <div className="pl-11">
-                        <p className={`${label} flex items-center gap-2`} style={{ color: brand.neutralColor }}>
+                        <p
+                          className={`${label} flex items-center gap-2`}
+                          style={{ color: brand.neutralColor }}
+                        >
                           {m.grounded === false ? (
                             <>
                               <AlertCircle size={13} aria-hidden="true" /> No source found
                             </>
                           ) : (
                             <>
-                              <CheckCircle size={13} aria-hidden="true" /> Grounded in {m.citations.length}{" "}
+                              <CheckCircle size={13} aria-hidden="true" /> Grounded in{" "}
+                              {m.citations.length}{" "}
                               {m.citations.length === 1 ? "document" : "documents"}
                             </>
                           )}
@@ -476,17 +651,36 @@ export default function Screen() {
                 ))}
                 {pending ? (
                   <li className="pl-11" aria-live="polite">
-                    <p className={`${label} flex items-center gap-2`} style={{ color: brand.neutralColor }}>
+                    <p
+                      className={`${label} flex items-center gap-2`}
+                      style={{ color: brand.neutralColor }}
+                    >
                       Reading your permitted documents
                       <span aria-hidden="true" className="flex gap-1">
                         {[0, 1, 2].map((i) => (
-                          <span key={i} className="v-dot h-1 w-1 rounded-full" style={{ backgroundColor: brand.accentColor }} />
+                          <span
+                            key={i}
+                            className="v-dot h-1 w-1 rounded-full"
+                            style={{ backgroundColor: brand.accentColor }}
+                          />
                         ))}
                       </span>
                     </p>
                     <div className="mt-3 space-y-2">
-                      <div className="h-4 w-full animate-pulse" style={{ backgroundColor: alpha(brand.neutralColor, 0.14), borderRadius: brand.radius }} />
-                      <div className="h-4 w-3/4 animate-pulse" style={{ backgroundColor: alpha(brand.neutralColor, 0.1), borderRadius: brand.radius }} />
+                      <div
+                        className="h-4 w-full animate-pulse"
+                        style={{
+                          backgroundColor: alpha(brand.neutralColor, 0.14),
+                          borderRadius: brand.radius,
+                        }}
+                      />
+                      <div
+                        className="h-4 w-3/4 animate-pulse"
+                        style={{
+                          backgroundColor: alpha(brand.neutralColor, 0.1),
+                          borderRadius: brand.radius,
+                        }}
+                      />
                     </div>
                   </li>
                 ) : null}
@@ -506,7 +700,11 @@ export default function Screen() {
             <Label htmlFor="question" className={label} style={{ color: brand.neutralColor }}>
               Your question
             </Label>
-            <p id="question-help" className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
+            <p
+              id="question-help"
+              className="mt-1 text-[13px]"
+              style={{ color: brand.neutralColor }}
+            >
               Press Enter to send, Shift and Enter for a new line.
             </p>
             <Textarea
@@ -532,7 +730,10 @@ export default function Screen() {
               }}
             />
             {fieldError ? (
-              <p className="mt-2 flex items-center gap-2 text-[13px]" style={{ color: brand.accentColor }}>
+              <p
+                className="mt-2 flex items-center gap-2 text-[13px]"
+                style={{ color: brand.accentColor }}
+              >
                 <AlertCircle size={14} aria-hidden="true" /> {fieldError}
               </p>
             ) : null}
@@ -559,15 +760,27 @@ export default function Screen() {
 
         {/* History rail */}
         <aside aria-labelledby="history-heading" className="space-y-4">
-          <div className="px-1 py-3 text-[13px] leading-6" style={{ borderTop: `1px solid ${line}`, borderBottom: `1px solid ${line}`, color: brand.neutralColor }}>
+          <div
+            className="px-1 py-3 text-[13px] leading-6"
+            style={{
+              borderTop: `1px solid ${line}`,
+              borderBottom: `1px solid ${line}`,
+              color: brand.neutralColor,
+            }}
+          >
             <span className="flex items-start gap-2">
               <Clock size={14} className="mt-[3px] shrink-0" aria-hidden="true" />
-              Index refreshed 11 minutes ago. 2 documents are still processing, so their content is not answerable yet.
+              Index refreshed 11 minutes ago. 2 documents are still processing, so their content is
+              not answerable yet.
             </span>
           </div>
 
           <div>
-            <h2 id="history-heading" className="text-[20px]" style={{ fontFamily: brand.fontHeading }}>
+            <h2
+              id="history-heading"
+              className="text-[20px]"
+              style={{ fontFamily: brand.fontHeading }}
+            >
               Your conversations
             </h2>
             <p className="mt-1 text-[13px]" style={{ color: brand.neutralColor }}>
@@ -576,7 +789,13 @@ export default function Screen() {
           </div>
 
           <DataList
-            items={CONVERSATIONS.map(({ id, title, subtitle, meta, badge }) => ({ id, title, subtitle, meta, badge }))}
+            items={CONVERSATIONS.map(({ id, title, subtitle, meta, badge }) => ({
+              id,
+              title,
+              subtitle,
+              meta,
+              badge,
+            }))}
             searchable
             state="ready"
             emptyText="No conversation matches that wording. Try a word from the question you asked."
@@ -585,7 +804,10 @@ export default function Screen() {
         </aside>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3 text-[13px]" style={{ color: brand.neutralColor }}>
+      <div
+        className="mt-8 flex flex-wrap items-center gap-3 text-[13px]"
+        style={{ color: brand.neutralColor }}
+      >
         <span className={label}>Preview states</span>
         {["ready", "loading", "error", "empty"].map((s) => (
           <button
