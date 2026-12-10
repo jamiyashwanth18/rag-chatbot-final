@@ -1,6 +1,8 @@
 """SQLAlchemy models: one class per entity in the approved data model."""
 
-from sqlalchemy import Boolean, ForeignKey, String
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -50,3 +52,21 @@ class UserRoleTeam(Base):
 
     user: Mapped[User] = relationship(back_populates="memberships")
     role_team: Mapped[RoleTeam] = relationship(back_populates="memberships")
+
+
+class UserSession(Base):
+    """One issued session (one sign-in), US-002: AC-005, AC-006, AC-007.
+
+    `id` is the token's `jti` claim, so a bearer token names the row that decides
+    whether it still grants access: `revoked` (sign-out, AC-005), `last_seen_at`
+    older than the configured inactivity lifetime (AC-006, app.auth), or its owning
+    user's `active` turned false (AC-007, checked alongside this row).
+    """
+
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

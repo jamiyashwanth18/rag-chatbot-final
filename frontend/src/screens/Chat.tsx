@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken, isUnauthorizedResponse } from "@/lib/api";
 
 const { Button, Textarea, Label, Table, Avatar, Empty } = UI;
 
@@ -320,6 +322,35 @@ export default function Screen() {
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
+  // AC-006/AC-007: a session can go bad between page loads -- inactivity timeout or an
+  // admin deactivating the account -- so the next request the user makes (here, loading
+  // the chatbot) has to notice and send them back to sign in rather than show a working
+  // screen against a session the server has already ended.
+  React.useEffect(() => {
+    let cancelled = false;
+    api.GET("/auth/me").then(({ response }) => {
+      if (cancelled) return;
+      if (isUnauthorizedResponse(response)) {
+        clearSessionToken();
+        navigate("sign-in");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
+  // AC-005: signing out ends the session server-side, not just on this device, so it is
+  // no longer valid for anyone who might still have the token.
+  const signOut = React.useCallback(async () => {
+    try {
+      await api.POST("/auth/logout");
+    } finally {
+      clearSessionToken();
+      navigate("sign-in");
+    }
+  }, [navigate]);
+
   const active = CONVERSATIONS.find((c) => c.id === activeId);
   const title = state === "empty" ? "New question" : active ? active.title : "New question";
 
@@ -430,7 +461,7 @@ export default function Screen() {
                   color: brand.backgroundColor,
                   borderRadius: brand.radius,
                 }}
-                onClick={() => navigate("sign-in")}
+                onClick={signOut}
               >
                 Sign out
               </Button>

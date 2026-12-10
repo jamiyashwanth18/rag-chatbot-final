@@ -28,7 +28,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description Reaching here at all already proves the session is still good: not signed out
+         *     (AC-005), not idle past the inactivity lifetime (AC-006), and the user not since
+         *     deactivated (AC-007). Report the profile and current role/team membership, read
+         *     fresh so a membership change takes effect on the very next call (AC-010).
+         */
         get: operations["me_auth_me_get"];
         put?: never;
         post?: never;
@@ -116,6 +122,28 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_admin_users__id__patch"];
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description Revoke the caller's current session (AC-005): every later request with this
+         *     same token, including a second sign-out, is then refused (`current_session`/
+         *     `current_user` both check `revoked`).
+         */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/health": {
@@ -206,6 +234,36 @@ export interface components {
             token: string;
         };
         /**
+         * LogoutResponse
+         * @description What POST /auth/logout returns: confirmation that the current session was
+         *     revoked server-side, so the same token is rejected by every later request (AC-005).
+         */
+        LogoutResponse: {
+            /**
+             * Revoked
+             * @default true
+             */
+            revoked: boolean;
+        };
+        /**
+         * MeResponse
+         * @description What GET /auth/me returns: the signed-in user's profile and current role/team
+         *     membership (role_teams.name), read fresh so a membership change takes effect on the
+         *     very next call (AC-010). Reaching this endpoint at all already proves the session is
+         *     still valid: not signed out (AC-005), not expired from inactivity (AC-006), and the
+         *     owning user not since deactivated (AC-007).
+         */
+        MeResponse: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            /** Roleteams */
+            roleTeams: string[];
+        };
+        /**
          * SsoCallbackRequest
          * @description Body of POST /auth/sso/callback: the Entra ID OIDC authorization code.
          */
@@ -281,8 +339,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CurrentUser"];
+                    "application/json": components["schemas"]["MeResponse"];
                 };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -419,6 +484,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

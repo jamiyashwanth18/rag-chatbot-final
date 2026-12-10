@@ -25,11 +25,18 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.models import User
+from app.models import User, UserSession
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
 TOKEN_LIFETIME = timedelta(hours=12)
+
+# How long a session may sit idle before it is treated as expired (AC-006, NFR-003).
+# SESSION_INACTIVITY_MINUTES lets a deployment tune this; local runs and tests default
+# to 15 minutes.
+SESSION_INACTIVITY_LIFETIME = timedelta(
+    minutes=int(os.getenv("SESSION_INACTIVITY_MINUTES", "15") or "15")
+)
 
 _ALGORITHM = "HS256"
 _SECRET = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32)
@@ -90,10 +97,28 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
     return True
 
 
-def issue_token(user: User) -> str:
+def issue_token(session: Session, user: User) -> str:
+    """A bearer token for `user`, backing it with a new, live row in `sessions`.
+
+    The row's id is the token's `jti` claim: `current_user`/`current_session` look it
+    up on every request, so sign-out (AC-005) and inactivity (AC-006) can invalidate the
+    token server-side, something the JWT's own signature can never be made to forget.
+    """
     now = datetime.now(UTC)
+    jti = str(uuid4())
+    session.add(
+        UserSession(
+            id=jti,
+            user_id=str(getattr(user, _KEY)),
+            created_at=now,
+            last_seen_at=now,
+            revoked=False,
+        )
+    )
+    session.commit()
     claims = {
         "sub": str(getattr(user, _KEY)),
+        "jti": jti,
         "role": user.role,
         "iat": now,
         "exp": now + TOKEN_LIFETIME,
@@ -109,19 +134,64 @@ def _refused() -> HTTPException:
     )
 
 
+def _decode_jti(token: str) -> str:
+    try:
+        claims = jwt.decode(token, _SECRET, algorithms=[_ALGORITHM])
+        return str(claims["jti"])
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        raise _refused() from None
+
+
+def _active_session(session: Session, jti: str) -> UserSession:
+    """The live `sessions` row for `jti`: not revoked, not idle past the inactivity
+    lifetime. Touches `last_seen_at` so the clock resets on every request that reaches
+    here (AC-006); a session found idle too long is marked revoked on the way out, so
+    sign-out and expiry leave the same, single tell: `revoked`.
+    """
+    record = session.get(UserSession, jti)
+    if record is None or record.revoked:
+        raise _refused()
+    now = datetime.now(UTC)
+    last_seen = record.last_seen_at
+    if last_seen.tzinfo is None:
+        last_seen = last_seen.replace(tzinfo=UTC)
+    if now - last_seen > SESSION_INACTIVITY_LIFETIME:
+        record.revoked = True
+        session.commit()
+        raise _refused()
+    record.last_seen_at = now
+    session.commit()
+    return record
+
+
+def current_session(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[Session, Depends(get_db)],
+) -> UserSession:
+    """The signed-in session row. `Depends` this when a route (e.g. logout) must act on
+    the session itself, not just the user it belongs to.
+    """
+    if credentials is None:
+        raise _refused()
+    jti = _decode_jti(credentials.credentials)
+    return _active_session(session, jti)
+
+
 def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
+    """The signed-in user. Add `Depends(current_user)` to any route that needs one.
+
+    Refuses a token with no live session row behind it: already signed out (AC-005),
+    idle past the inactivity lifetime (AC-006), or whose owning user is no longer
+    active (AC-007, checked here even when the session row itself is still fresh).
+    """
     if credentials is None:
         raise _refused()
-    try:
-        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
-        key = _KEY_COLUMN.type.python_type(claims["sub"])
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
-    user = session.get(User, key)
+    jti = _decode_jti(credentials.credentials)
+    record = _active_session(session, jti)
+    user = session.get(User, record.user_id)
     if user is None or not user.active:
         raise _refused()
     return user
@@ -130,9 +200,10 @@ def current_user(
 @router.post("/login")
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
     user = find_user(session, body.email.strip())
-    if user is None or not verify_password(body.password, user.password_hash or ""):
+    password_ok = user is not None and verify_password(body.password, user.password_hash or "")
+    if user is None or not user.active or not password_ok:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+    return LoginResponse(token=issue_token(session, user))
 
 
 @router.get("/me")

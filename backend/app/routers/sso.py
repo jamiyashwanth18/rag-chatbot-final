@@ -51,4 +51,4 @@ def sso_callback(
         raise SSO_EXCHANGE_FAILED.as_exception()
 
     user = provision_sso_user(session, email)
-    return LoginResponse(token=issue_token(user))
+    return LoginResponse(token=issue_token(session, user))

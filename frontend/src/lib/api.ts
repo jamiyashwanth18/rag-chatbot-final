@@ -46,3 +46,12 @@ export function clearSessionToken(): void {
     // Nothing to clear if storage was never reachable.
   }
 }
+
+// AC-005/AC-006/AC-007: the server is the one source of truth for whether a session is
+// still good -- it may have ended because the user signed out, sat idle past the
+// configured lifetime, or had their account deactivated. Any of those come back from the
+// API as a 401 on the next request, so the screen that sees one just has to act on it,
+// not work out which reason it was.
+export function isUnauthorizedResponse(response: { status: number } | null | undefined): boolean {
+  return response?.status === 401;
+}

@@ -76,7 +76,7 @@ def test_ac010_two_users_can_share_the_same_role_team(session: Session) -> None:
 
 def test_ac010_deactivating_a_user_revokes_their_existing_session(session: Session) -> None:
     user = _user(session)
-    tok = issue_token(user)
+    tok = issue_token(session, user)
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=tok)
 
     # The token is still valid and the user is still active: the session works.

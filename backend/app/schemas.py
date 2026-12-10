@@ -67,3 +67,25 @@ class AdminUserUpdateRequest(ApiModel):
 
     role_teams: list[str] | None = None
     active: bool | None = None
+
+
+class MeResponse(ApiModel):
+    """What GET /auth/me returns: the signed-in user's profile and current role/team
+    membership (role_teams.name), read fresh so a membership change takes effect on the
+    very next call (AC-010). Reaching this endpoint at all already proves the session is
+    still valid: not signed out (AC-005), not expired from inactivity (AC-006), and the
+    owning user not since deactivated (AC-007).
+    """
+
+    id: str
+    email: str
+    role: str
+    role_teams: list[str]
+
+
+class LogoutResponse(ApiModel):
+    """What POST /auth/logout returns: confirmation that the current session was
+    revoked server-side, so the same token is rejected by every later request (AC-005).
+    """
+
+    revoked: bool = True
