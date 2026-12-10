@@ -29,3 +29,9 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+Email/password sign-in works with no further setup. Entra ID (Microsoft) SSO
+(`GET /auth/sso/login`, `POST /auth/sso/callback`) also needs `ENTRA_TENANT_ID`,
+`ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and `ENTRA_REDIRECT_URI` set (see
+`.env.example`); without them the authorize URL still builds, but the identity
+provider refuses the exchange.

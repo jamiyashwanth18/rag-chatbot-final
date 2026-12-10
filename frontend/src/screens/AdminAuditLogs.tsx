@@ -8,9 +8,8 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataTable } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Table, Avatar, Tabs, Stat, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { X, User, FileText, Clock, AlertCircle } = Icons;
 
 const PANEL = {
@@ -189,20 +188,27 @@ export default function Screen() {
         setStatus("error");
         return;
       }
-      setEntries((prev) => (prev.some((e) => e.id === LIVE_ENTRY.id) ? prev : [LIVE_ENTRY, ...prev]));
+      setEntries((prev) =>
+        prev.some((e) => e.id === LIVE_ENTRY.id) ? prev : [LIVE_ENTRY, ...prev],
+      );
       setSynced(attempt.current === 1 ? "14:31" : "14:36");
       setStatus("ready");
     }, 800);
   };
 
-  const visible = entries.filter((e) => (range === "today" ? e.days === 0 : range === "d7" ? e.days < 7 : true));
+  const visible = entries.filter((e) =>
+    range === "today" ? e.days === 0 : range === "d7" ? e.days < 7 : true,
+  );
   const rows = visible.map((e) => ({
     id: e.id,
     time: e.time,
     user: e.user,
     question: e.question,
     team: e.team,
-    sources: e.sources.length === 0 ? "No sources" : e.sources.length + (e.sources.length === 1 ? " source" : " sources"),
+    sources:
+      e.sources.length === 0
+        ? "No sources"
+        : e.sources.length + (e.sources.length === 1 ? " source" : " sources"),
   }));
   const selected = entries.find((e) => e.id === selectedId) || null;
 
@@ -212,7 +218,11 @@ export default function Screen() {
   return (
     <div
       className="min-h-full p-6 sm:p-8"
-      style={{ backgroundColor: brand.backgroundColor, color: brand.primaryColor, fontFamily: brand.fontBody }}
+      style={{
+        backgroundColor: brand.backgroundColor,
+        color: brand.primaryColor,
+        fontFamily: brand.fontBody,
+      }}
     >
       <style>{`
         @keyframes velvetRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -229,12 +239,15 @@ export default function Screen() {
             </h1>
             <div className="mt-3 h-px w-16" style={{ backgroundColor: brand.accentColor }} />
             <p className="mt-4 max-w-xl text-[15px] leading-relaxed" style={muted}>
-              Every question put to the chatbot, the answer it returned and the documents it cited. Newest first.
+              Every question put to the chatbot, the answer it returned and the documents it cited.
+              Newest first.
             </p>
           </div>
           <div className="flex items-center gap-4">
             <p className="text-[13px]" style={muted}>
-              {status === "error" ? "Stream paused. Last synced " + synced : "Synced " + synced + " GMT"}
+              {status === "error"
+                ? "Stream paused. Last synced " + synced
+                : "Synced " + synced + " GMT"}
             </p>
             <Button
               type="button"
@@ -253,8 +266,17 @@ export default function Screen() {
           </div>
         </header>
 
-        <section aria-label="Log summary" className="mt-8 grid gap-px sm:grid-cols-3" style={{ ...PANEL, overflow: "hidden" }}>
-          <Stat label="Queries logged today" value="38" hint="4 returned no source" className="p-5" />
+        <section
+          aria-label="Log summary"
+          className="mt-8 grid gap-px sm:grid-cols-3"
+          style={{ ...PANEL, overflow: "hidden" }}
+        >
+          <Stat
+            label="Queries logged today"
+            value="38"
+            hint="4 returned no source"
+            className="p-5"
+          />
           <Stat
             label="People who asked this week"
             value="46"
@@ -276,14 +298,21 @@ export default function Screen() {
             <Tabs tabs={RANGES} active={range} onChange={setRange} className="mb-5" />
 
             {status === "error" ? (
-              <div className="mb-5 p-5 velvet-rise" style={{ ...PANEL, borderLeft: "2px solid " + brand.accentColor }}>
+              <div
+                className="mb-5 p-5 velvet-rise"
+                style={{ ...PANEL, borderLeft: "2px solid " + brand.accentColor }}
+              >
                 <div className="flex items-start gap-3">
-                  <AlertCircle size={16} aria-hidden="true" style={{ color: brand.accentColor, marginTop: 2 }} />
+                  <AlertCircle
+                    size={16}
+                    aria-hidden="true"
+                    style={{ color: brand.accentColor, marginTop: 2 }}
+                  />
                   <div>
                     <p className="text-[15px] font-medium">The audit store did not answer</p>
                     <p className="mt-1 text-[14px] leading-relaxed" style={muted}>
-                      The read timed out after 10 seconds. Your range and search are still set. Try once more, and if it
-                      holds, check the queue workers.
+                      The read timed out after 10 seconds. Your range and search are still set. Try
+                      once more, and if it holds, check the queue workers.
                     </p>
                     <Button
                       type="button"
@@ -309,16 +338,29 @@ export default function Screen() {
               searchKeys={["question", "user"]}
               filterKey="team"
               pageSize={8}
-              state={status === "loading" ? "loading" : status === "error" ? "error" : rows.length ? "ready" : "empty"}
+              state={
+                status === "loading"
+                  ? "loading"
+                  : status === "error"
+                    ? "error"
+                    : rows.length
+                      ? "ready"
+                      : "empty"
+              }
               emptyText="No questions were recorded in this range. Widen the range or clear the search."
               onRowClick={(r) => setSelectedId(r.id)}
             />
 
             <div className="mt-6 flex items-start gap-3 p-4" style={{ ...PANEL }}>
-              <Clock size={15} aria-hidden="true" style={{ color: brand.neutralColor, marginTop: 2 }} />
+              <Clock
+                size={15}
+                aria-hidden="true"
+                style={{ color: brand.neutralColor, marginTop: 2 }}
+              />
               <p className="text-[13px] leading-relaxed" style={muted}>
-                Entries are kept for 30 days as an interim setting. The operating jurisdiction and its retention and
-                reporting rules are still to be confirmed, so nothing is purged before that is settled.
+                Entries are kept for 30 days as an interim setting. The operating jurisdiction and
+                its retention and reporting rules are still to be confirmed, so nothing is purged
+                before that is settled.
               </p>
             </div>
           </section>
@@ -326,12 +368,18 @@ export default function Screen() {
           <aside aria-label="Entry detail" className="lg:sticky lg:top-6">
             {selected ? (
               <div key={selected.id} className="velvet-rise" style={PANEL}>
-                <div className="flex items-start justify-between gap-4 p-5" style={{ borderBottom: "1px solid " + HAIRLINE }}>
+                <div
+                  className="flex items-start justify-between gap-4 p-5"
+                  style={{ borderBottom: "1px solid " + HAIRLINE }}
+                >
                   <div>
                     <p className={labelCls} style={muted}>
                       Audit entry
                     </p>
-                    <p className="mt-1 text-[18px]" style={{ color: brand.accentColor, fontFamily: brand.fontHeading }}>
+                    <p
+                      className="mt-1 text-[18px]"
+                      style={{ color: brand.accentColor, fontFamily: brand.fontHeading }}
+                    >
                       {selected.id}
                     </p>
                   </div>
@@ -340,7 +388,11 @@ export default function Screen() {
                     aria-label="Close entry detail"
                     onClick={() => setSelectedId(null)}
                     className="velvet-focus flex h-11 w-11 items-center justify-center"
-                    style={{ backgroundColor: "transparent", color: brand.neutralColor, borderRadius: brand.radius }}
+                    style={{
+                      backgroundColor: "transparent",
+                      color: brand.neutralColor,
+                      borderRadius: brand.radius,
+                    }}
                   >
                     <X size={16} aria-hidden="true" />
                   </Button>
@@ -364,7 +416,10 @@ export default function Screen() {
                     <h3 className={labelCls + " mb-2"} style={muted}>
                       Question asked
                     </h3>
-                    <p className="text-[17px] leading-snug" style={{ fontFamily: brand.fontHeading }}>
+                    <p
+                      className="text-[17px] leading-snug"
+                      style={{ fontFamily: brand.fontHeading }}
+                    >
                       {selected.question}
                     </p>
                   </div>
@@ -373,7 +428,10 @@ export default function Screen() {
                     <h3 className={labelCls + " mb-2"} style={muted}>
                       Answer returned
                     </h3>
-                    <p className="text-[14px] leading-relaxed" style={{ color: brand.primaryColor, opacity: 0.88 }}>
+                    <p
+                      className="text-[14px] leading-relaxed"
+                      style={{ color: brand.primaryColor, opacity: 0.88 }}
+                    >
                       {selected.answer}
                     </p>
                   </div>
@@ -383,16 +441,28 @@ export default function Screen() {
                       Sources cited
                     </h3>
                     {selected.sources.length === 0 ? (
-                      <div className="flex items-start gap-2 p-3" style={{ border: "1px solid " + HAIRLINE, borderRadius: brand.radius }}>
-                        <AlertCircle size={15} aria-hidden="true" style={{ color: brand.neutralColor, marginTop: 2 }} />
+                      <div
+                        className="flex items-start gap-2 p-3"
+                        style={{ border: "1px solid " + HAIRLINE, borderRadius: brand.radius }}
+                      >
+                        <AlertCircle
+                          size={15}
+                          aria-hidden="true"
+                          style={{ color: brand.neutralColor, marginTop: 2 }}
+                        />
                         <p className="text-[13px] leading-relaxed" style={muted}>
-                          No sources. Retrieval found nothing in this user's permitted documents, and the answer said so.
+                          No sources. Retrieval found nothing in this user's permitted documents,
+                          and the answer said so.
                         </p>
                       </div>
                     ) : (
                       <ol className="space-y-3">
                         {selected.sources.map((s, i) => (
-                          <li key={s.doc} className="pl-3" style={{ borderLeft: "1px solid " + brand.accentColor }}>
+                          <li
+                            key={s.doc}
+                            className="pl-3"
+                            style={{ borderLeft: "1px solid " + brand.accentColor }}
+                          >
                             <div className="flex gap-2">
                               <span className="text-[12px]" style={{ color: brand.accentColor }}>
                                 {i + 1}
@@ -403,7 +473,10 @@ export default function Screen() {
                                   {s.section}
                                 </p>
                                 {s.note ? (
-                                  <p className="mt-1 text-[12px] leading-relaxed" style={{ color: brand.neutralColor }}>
+                                  <p
+                                    className="mt-1 text-[12px] leading-relaxed"
+                                    style={{ color: brand.neutralColor }}
+                                  >
                                     {s.note}
                                   </p>
                                 ) : null}

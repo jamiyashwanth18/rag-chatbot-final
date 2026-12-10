@@ -30,3 +30,10 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class SsoCallbackRequest(ApiModel):
+    """Body of POST /auth/sso/callback: the Entra ID OIDC authorization code."""
+
+    code: str
+    state: str | None = None
