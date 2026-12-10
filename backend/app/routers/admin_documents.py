@@ -3,7 +3,9 @@
 PATCH /admin/documents/{id} replaces a document's role/team tags (and optionally its
 display name). Saved tags control retrieval access: an untagged document is never
 retrievable by a non-admin user, and a tag change takes effect on the user's very next
-question, with no re-login needed (AC-014, AC-015, AC-016). Admin-only.
+question, with no re-login needed (AC-014, AC-015, AC-016). POST /admin/documents/{id}/retry
+re-enqueues ingestion for a document whose processing failed, so it leaves the "failed"
+status and resumes background processing (AC-021). Admin-only.
 """
 
 from typing import Annotated
@@ -16,7 +18,7 @@ from app.errors import ADMIN_ACCESS_REQUIRED, DOCUMENT_NOT_FOUND, INVALID_ROLE_T
 from app.models import Document, User
 from app.routers.admin_users import admin_user
 from app.schemas import DocumentRead, DocumentUpdateRequest
-from app.services import document_role_team_names, set_document_role_teams
+from app.services import document_role_team_names, retry_ingestion, set_document_role_teams
 
 router = APIRouter(prefix="/admin/documents", tags=["Admin Documents"])
 
@@ -61,4 +63,26 @@ def update_document(
         set_document_role_teams(session, document, body.role_teams)
     session.commit()
     session.refresh(document)
+    return _read(document)
+
+
+@router.post(
+    "/{id}/retry",
+    responses={
+        403: ADMIN_ACCESS_REQUIRED.openapi(),
+        404: DOCUMENT_NOT_FOUND.openapi(),
+    },
+)
+def retry_document(
+    id: str,
+    admin: Annotated[User, Depends(admin_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> DocumentRead:
+    """Re-enqueues ingestion for the document named by `id` (AC-021).
+
+    Moves it back to "queued" and starts processing it again in the background, so it
+    leaves a "failed" status without any manual step forcing a new one. Raises
+    `DOCUMENT_NOT_FOUND` when `id` names no document.
+    """
+    document = retry_ingestion(session, id)
     return _read(document)

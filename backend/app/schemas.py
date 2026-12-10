@@ -97,10 +97,13 @@ class DocumentRead(ApiModel):
     """One document: what POST /documents returns right after upload, and one row of
     GET /admin/documents (AC-011, AC-013).
 
-    `status` is the document's current processing status (e.g. "queued", "ready" or
-    "failed"): upload enqueues ingestion in the background (NFR-008) rather than waiting
-    for it, so the upload response always reports "queued". `role_teams` are the tags
-    (role_teams.name) that restrict which users can retrieve this document (US-003).
+    `status` is the document's current processing status: "queued", "processing",
+    "ready" or "failed" (AC-020). Upload enqueues ingestion in the background
+    (NFR-008) rather than waiting for it, so the upload response always reports
+    "queued"; it moves on from there as app.ingestion works through it, and a
+    "failed" document can be retried (POST /admin/documents/{id}/retry, AC-021).
+    `role_teams` are the tags (role_teams.name) that restrict which users can retrieve
+    this document (US-003).
     """
 
     id: str

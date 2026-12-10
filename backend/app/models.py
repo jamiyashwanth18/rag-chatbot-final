@@ -78,7 +78,9 @@ class Document(Base):
     The original file itself is never stored here: `id` is the key `app.storage` keeps
     it encrypted under, separate from this database (NFR-007). `status` starts
     "queued" (upload enqueues ingestion in the background rather than waiting for it,
-    NFR-008) and later moves to "ready" or "failed" once ingestion finishes.
+    NFR-008) and moves through "processing" to "ready" or "failed" as app.ingestion
+    works through it in the background (US-007: AC-019, AC-020); a "failed" document
+    can be moved back to "queued" by POST /admin/documents/{id}/retry (AC-021).
     """
 
     __tablename__ = "documents"

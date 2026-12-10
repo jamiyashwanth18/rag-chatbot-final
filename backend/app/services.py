@@ -24,7 +24,9 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.errors import INVALID_ROLE_TEAM, UNSUPPORTED_FILE_TYPE
+from app.errors import DOCUMENT_NOT_FOUND, INVALID_ROLE_TEAM, UNSUPPORTED_FILE_TYPE
+from app.ingestion import enqueue as enqueue_document_ingestion
+from app.ingestion import retry as retry_document_ingestion
 from app.models import Document, DocumentRoleTeam, RoleTeam, User, UserRoleTeam
 from app.storage import is_supported_file, store_document
 
@@ -269,19 +271,27 @@ def set_document_role_teams(session: Session, document: Document, names: Iterabl
 
 def enqueue_ingestion(document_id: str) -> None:
     """Queues `document_id` for background chunking and indexing, so POST /documents
-    can return before that work runs (NFR-008). Sent to the Redis queue when REDIS_URL
-    is configured; a deployment with no queue wired up yet just leaves the document
-    queued. Never raises: an unreachable queue must never fail the upload itself.
+    can return before that work runs (NFR-008, AC-019). Delegates to app.ingestion,
+    which places it on the Redis queue and starts processing it in the background
+    (app.ingestion.enqueue); never raises, so an unreachable queue never fails the
+    upload itself.
     """
-    broker = os.getenv("REDIS_URL")
-    if not broker:
-        return
-    try:
-        from celery import Celery
+    enqueue_document_ingestion(document_id)
 
-        Celery("documents", broker=broker).send_task("ingest_document", args=[document_id])
-    except Exception:
-        pass
+
+def retry_ingestion(session: Session, document_id: str) -> Document:
+    """Re-enqueues the document named `document_id` for ingestion (AC-021).
+
+    Raises `DOCUMENT_NOT_FOUND` when no such document exists; retrying never requires
+    the document to currently be "failed", so an admin can also use it to nudge a
+    document that is taking unusually long.
+    """
+    document = session.get(Document, document_id)
+    if document is None:
+        raise DOCUMENT_NOT_FOUND.as_exception()
+    retry_document_ingestion(session, document)
+    session.refresh(document)
+    return document
 
 
 def create_document(

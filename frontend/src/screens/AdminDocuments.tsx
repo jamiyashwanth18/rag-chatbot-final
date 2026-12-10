@@ -16,6 +16,7 @@ type DocumentRead = components["schemas"]["DocumentRead"];
 
 const LOAD_FAILED_MESSAGE = "Could not load documents. Try again.";
 const SAVE_FAILED_MESSAGE = "Could not save that change. Try again.";
+const RETRY_FAILED_MESSAGE = "Could not retry that document. Try again.";
 const HAIRLINE = "1px solid rgba(233,237,229,0.12)";
 const PANEL = "rgba(233,237,229,0.035)";
 
@@ -35,6 +36,8 @@ export default function Screen() {
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
   const [flash, setFlash] = React.useState("");
+  const [retryingId, setRetryingId] = React.useState<string | null>(null);
+  const [retryError, setRetryError] = React.useState("");
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -107,6 +110,20 @@ export default function Screen() {
     );
   }
 
+  async function retryDocument(document: DocumentRead) {
+    setRetryingId(document.id);
+    setRetryError("");
+    const { data, error } = await api.POST("/admin/documents/{id}/retry", {
+      params: { path: { id: document.id } },
+    });
+    setRetryingId(null);
+    if (error || !data) {
+      setRetryError(RETRY_FAILED_MESSAGE);
+      return;
+    }
+    setDocuments((list) => (list ? list.map((d) => (d.id === data.id ? data : d)) : list));
+  }
+
   const label = {
     fontSize: "11px",
     letterSpacing: "0.14em",
@@ -135,6 +152,16 @@ export default function Screen() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <section>
+          {retryError && (
+            <p
+              role="alert"
+              data-testid="retry-error"
+              className="mb-4 text-sm"
+              style={{ color: brand.accentColor }}
+            >
+              {retryError}
+            </p>
+          )}
           {loading ? (
             <p
               data-testid="documents-loading"
@@ -180,16 +207,18 @@ export default function Screen() {
               style={{ borderColor: "rgba(233,237,229,0.12)", backgroundColor: PANEL }}
             >
               {documents.map((d) => (
-                <li key={d.id}>
+                <li
+                  key={d.id}
+                  className="flex w-full items-center justify-between gap-4 px-4 py-3"
+                  style={{
+                    backgroundColor: d.id === selectedId ? "rgba(143,174,139,0.1)" : "transparent",
+                  }}
+                >
                   <button
                     type="button"
                     data-testid={`document-row-${d.id}`}
                     onClick={() => selectDocument(d)}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left"
-                    style={{
-                      backgroundColor:
-                        d.id === selectedId ? "rgba(143,174,139,0.1)" : "transparent",
-                    }}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left"
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-[15px]">{d.name}</span>
@@ -212,6 +241,18 @@ export default function Screen() {
                       {d.status}
                     </span>
                   </button>
+                  {d.status === "failed" && (
+                    <button
+                      type="button"
+                      data-testid={`retry-btn-${d.id}`}
+                      onClick={() => void retryDocument(d)}
+                      disabled={retryingId === d.id}
+                      className="h-9 shrink-0 rounded-md border px-3 text-sm disabled:opacity-40"
+                      style={{ border: HAIRLINE, borderRadius: brand.radius }}
+                    >
+                      {retryingId === d.id ? "Retrying..." : "Retry"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -57,3 +57,21 @@ def store_document(key: str, content: bytes) -> None:
         client.put_object(Bucket=bucket, Key=key, Body=encrypted, ServerSideEncryption="AES256")
         return
     (_storage_dir() / key).write_bytes(encrypted)
+
+
+def retrieve_document(key: str) -> bytes:
+    """The original file bytes `store_document(key, ...)` wrote, decrypted.
+
+    Background ingestion (app/ingestion.py) reads the file back by its document id to
+    parse it, both on first processing and on a retry (AC-019, AC-021): the queue only
+    ever carries the id, never the bytes, so this is how a worker gets at them again.
+    """
+    bucket = _bucket()
+    if bucket:
+        import boto3
+
+        client = boto3.client("s3", endpoint_url=os.getenv("S3_ENDPOINT_URL") or None)
+        body = client.get_object(Bucket=bucket, Key=key)["Body"].read()
+    else:
+        body = (_storage_dir() / key).read_bytes()
+    return _fernet().decrypt(body)

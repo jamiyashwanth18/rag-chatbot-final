@@ -46,3 +46,10 @@ ingestion, and listed with its name, upload date and processing status at
 `GET /admin/documents`. Storage goes to Amazon S3 when `DOCUMENTS_S3_BUCKET` is set,
 else to an encrypted file on local disk under `DOCUMENTS_STORAGE_DIR` (see
 `.env.example`); a deployment also sets `DOCUMENTS_ENCRYPTION_KEY`.
+
+Ingestion (`app/ingestion.py`) runs in the background rather than holding up the
+upload request: a document's `status` moves `queued` -> `processing` -> `ready` or
+`failed` as the app parses it, placing the work on the Redis queue (`REDIS_URL`) for
+a deployment that runs a separate worker, and also running it itself on an in-process
+thread pool so a single container already processes documents with nothing else to
+deploy. `POST /admin/documents/{id}/retry` re-enqueues a `failed` document.
