@@ -7,6 +7,11 @@ psycopg[binary]==3.2.3
 alembic==1.13.3
 bcrypt==4.2.1
 PyJWT==2.9.0
+# Encrypts an uploaded document's original bytes at rest (app/storage.py, NFR-007).
+cryptography==43.0.3
+# FastAPI needs this to parse the multipart form POST /documents receives (file +
+# role/team tags).
+python-multipart==0.0.18
 
 # Checks. The platform installs and runs this file before it reports that the
 # generated tests pass, so the test dependencies belong here rather than in a

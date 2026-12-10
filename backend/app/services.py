@@ -14,6 +14,7 @@ provider configured simply gets empty settings, and the exchange then fails gene
 import os
 import secrets
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -23,7 +24,11 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import RoleTeam, User, UserRoleTeam
+from app.errors import UNSUPPORTED_FILE_TYPE
+from app.models import Document, DocumentRoleTeam, RoleTeam, User, UserRoleTeam
+from app.storage import is_supported_file, store_document
+
+DOCUMENT_STATUS_QUEUED = "queued"
 
 SERVICES = {
     "redis-queue": "REDIS_URL",
@@ -214,3 +219,64 @@ def filter_eligible_documents(
     return [
         document for document in documents if is_document_eligible(role_teams(document), wanted)
     ]
+
+
+# --- Document upload and listing (US-004: AC-011, AC-012, AC-013) ----------------
+
+
+def document_role_team_names(document: Document) -> list[str]:
+    """The names of the role/teams `document` is tagged to, sorted for a stable read."""
+    return sorted(tag.role_team.name for tag in document.tags)
+
+
+def _tag_document(session: Session, document: Document, names: Iterable[str]) -> None:
+    for name in sorted({name.strip() for name in names if name.strip()}):
+        role_team = session.scalars(select(RoleTeam).where(RoleTeam.name == name)).first()
+        if role_team is None:
+            role_team = RoleTeam(id=str(uuid4()), name=name)
+            session.add(role_team)
+            session.flush()
+        session.add(DocumentRoleTeam(document_id=document.id, role_team_id=role_team.id))
+    session.flush()
+
+
+def enqueue_ingestion(document_id: str) -> None:
+    """Queues `document_id` for background chunking and indexing, so POST /documents
+    can return before that work runs (NFR-008). Sent to the Redis queue when REDIS_URL
+    is configured; a deployment with no queue wired up yet just leaves the document
+    queued. Never raises: an unreachable queue must never fail the upload itself.
+    """
+    broker = os.getenv("REDIS_URL")
+    if not broker:
+        return
+    try:
+        from celery import Celery
+
+        Celery("documents", broker=broker).send_task("ingest_document", args=[document_id])
+    except Exception:
+        pass
+
+
+def create_document(
+    session: Session, *, name: str, content: bytes, role_teams: Iterable[str]
+) -> Document:
+    """Validates, stores (encrypted, separate from the database, NFR-007) and queues
+    `content` named `name` for ingestion (AC-011). Raises `UNSUPPORTED_FILE_TYPE` (as an
+    `HTTPException`) when `name`'s extension is not one this chatbot ingests (AC-012).
+    """
+    if not is_supported_file(name):
+        raise UNSUPPORTED_FILE_TYPE.as_exception()
+    document = Document(
+        id=str(uuid4()),
+        name=name,
+        uploaded_at=datetime.now(UTC),
+        status=DOCUMENT_STATUS_QUEUED,
+    )
+    session.add(document)
+    session.flush()
+    _tag_document(session, document, role_teams)
+    store_document(document.id, content)
+    session.commit()
+    session.refresh(document)
+    enqueue_ingestion(document.id)
+    return document

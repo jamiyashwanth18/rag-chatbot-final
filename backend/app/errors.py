@@ -43,3 +43,9 @@ ADMIN_ACCESS_REQUIRED = ApiError(403, "Admin access required.")
 
 # PATCH /admin/users/{id}: no user with this id exists.
 USER_NOT_FOUND = ApiError(404, "No such user.")
+
+# POST /documents: the uploaded file's type is not one this chatbot can ingest
+# (AC-012). The message names every format accepted so the admin can act on it.
+UNSUPPORTED_FILE_TYPE = ApiError(
+    400, "Unsupported file type. Supported formats are PDF, Word (.doc/.docx) and plain text."
+)

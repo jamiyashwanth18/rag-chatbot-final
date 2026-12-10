@@ -39,3 +39,10 @@ Email/password sign-in works with no further setup. Entra ID (Microsoft) SSO
 `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` and `ENTRA_REDIRECT_URI` set (see
 `.env.example`); without them the authorize URL still builds, but the identity
 provider refuses the exchange.
+
+An administrator uploads a PDF, Word (.doc/.docx) or plain-text document with
+`POST /documents`; it is stored encrypted (`app/storage.py`), queued for background
+ingestion, and listed with its name, upload date and processing status at
+`GET /admin/documents`. Storage goes to Amazon S3 when `DOCUMENTS_S3_BUCKET` is set,
+else to an encrypted file on local disk under `DOCUMENTS_STORAGE_DIR` (see
+`.env.example`); a deployment also sets `DOCUMENTS_ENCRYPTION_KEY`.

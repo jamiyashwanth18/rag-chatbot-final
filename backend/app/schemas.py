@@ -5,6 +5,8 @@ generated route returns until it has been implemented. Every model is an ApiMode
 so its JSON uses camelCase names (app/api_model.py).
 """
 
+from datetime import datetime
+
 from app.api_model import ApiModel
 
 
@@ -89,3 +91,28 @@ class LogoutResponse(ApiModel):
     """
 
     revoked: bool = True
+
+
+class DocumentRead(ApiModel):
+    """One document: what POST /documents returns right after upload, and one row of
+    GET /admin/documents (AC-011, AC-013).
+
+    `status` is the document's current processing status (e.g. "queued", "ready" or
+    "failed"): upload enqueues ingestion in the background (NFR-008) rather than waiting
+    for it, so the upload response always reports "queued". `role_teams` are the tags
+    (role_teams.name) that restrict which users can retrieve this document (US-003).
+    """
+
+    id: str
+    name: str
+    uploaded_at: datetime
+    status: str
+    role_teams: list[str]
+
+
+class DocumentListResponse(ApiModel):
+    """What GET /admin/documents returns: every document, for the document management
+    screen (AC-013).
+    """
+
+    documents: list[DocumentRead]

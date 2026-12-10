@@ -70,3 +70,40 @@ class UserSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class Document(Base):
+    """One uploaded document (US-004: AC-011, AC-012, AC-013).
+
+    The original file itself is never stored here: `id` is the key `app.storage` keeps
+    it encrypted under, separate from this database (NFR-007). `status` starts
+    "queued" (upload enqueues ingestion in the background rather than waiting for it,
+    NFR-008) and later moves to "ready" or "failed" once ingestion finishes.
+    """
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
+
+    tags: Mapped[list["DocumentRoleTeam"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+
+
+class DocumentRoleTeam(Base):
+    """One role/team tag on one document (US-003): who may retrieve it."""
+
+    __tablename__ = "document_role_teams"
+
+    document_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("documents.id"), primary_key=True, nullable=False
+    )
+    role_team_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("role_teams.id"), primary_key=True, nullable=False
+    )
+
+    document: Mapped[Document] = relationship(back_populates="tags")
+    role_team: Mapped[RoleTeam] = relationship()
