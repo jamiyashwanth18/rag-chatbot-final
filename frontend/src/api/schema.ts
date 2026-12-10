@@ -84,6 +84,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update User */
+        patch: operations["update_user_admin_users__id__patch"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -108,6 +142,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminUserListResponse */
+        AdminUserListResponse: {
+            /** Users */
+            users: components["schemas"]["AdminUserRead"][];
+        };
+        /**
+         * AdminUserRead
+         * @description One row of GET /admin/users, and what PATCH /admin/users/{id} returns.
+         *
+         *     `role_teams` is the user's current role/team membership (role_teams.name), as it
+         *     stands right after the request: retrieval for this user's next question is
+         *     restricted to documents tagged to these names (AC-008, AC-010).
+         */
+        AdminUserRead: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Roleteams */
+            roleTeams: string[];
+            /** Active */
+            active: boolean;
+        };
+        /**
+         * AdminUserUpdateRequest
+         * @description Body of PATCH /admin/users/{id}.
+         *
+         *     Both fields are optional so an admin can change just one of them; omitting a field
+         *     leaves it as it is. Setting `active` to false deactivates the user, which revokes
+         *     their active sessions.
+         */
+        AdminUserUpdateRequest: {
+            /** Roleteams */
+            roleTeams?: string[] | null;
+            /** Active */
+            active?: boolean | null;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Id */
@@ -259,6 +330,82 @@ export interface operations {
             };
             /** @description Could not exchange the authorization code. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_users_admin_users_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserListResponse"];
+                };
+            };
+            /** @description Admin access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_user_admin_users__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRead"];
+                };
+            };
+            /** @description Admin access required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such user. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

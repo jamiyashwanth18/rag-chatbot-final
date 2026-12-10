@@ -37,3 +37,33 @@ class SsoCallbackRequest(ApiModel):
 
     code: str
     state: str | None = None
+
+
+class AdminUserRead(ApiModel):
+    """One row of GET /admin/users, and what PATCH /admin/users/{id} returns.
+
+    `role_teams` is the user's current role/team membership (role_teams.name), as it
+    stands right after the request: retrieval for this user's next question is
+    restricted to documents tagged to these names (AC-008, AC-010).
+    """
+
+    id: str
+    email: str
+    role_teams: list[str]
+    active: bool
+
+
+class AdminUserListResponse(ApiModel):
+    users: list[AdminUserRead]
+
+
+class AdminUserUpdateRequest(ApiModel):
+    """Body of PATCH /admin/users/{id}.
+
+    Both fields are optional so an admin can change just one of them; omitting a field
+    leaves it as it is. Setting `active` to false deactivates the user, which revokes
+    their active sessions.
+    """
+
+    role_teams: list[str] | None = None
+    active: bool | None = None

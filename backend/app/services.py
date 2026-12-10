@@ -13,14 +13,17 @@ provider configured simply gets empty settings, and the exchange then fails gene
 
 import os
 import secrets
+from collections.abc import Iterable
 from typing import Any
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import httpx
 import jwt
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import User
+from app.models import RoleTeam, User, UserRoleTeam
 
 SERVICES = {
     "redis-queue": "REDIS_URL",
@@ -134,3 +137,80 @@ def provision_sso_user(session: Session, email: str) -> User:
         user = find_user(session, email)
     assert user is not None  # just created, or matched above
     return user
+
+
+# --- Role/team membership (US-003: AC-008, AC-009, AC-010, NFR-004) --------------
+
+
+def role_team_names(user: User) -> list[str]:
+    """The names of the role/teams `user` currently belongs to, sorted for a stable read."""
+    return sorted(membership.role_team.name for membership in user.memberships)
+
+
+def set_role_team_memberships(session: Session, user: User, names: Iterable[str]) -> None:
+    """Make `user`'s membership exactly these names: the admin set, no more, no less.
+
+    A name with no matching role_teams row yet is created (an admin may grant a team
+    before any document is tagged to it); a name dropped from the given list removes
+    that membership so the next question this user asks no longer sees it (AC-010).
+    """
+    wanted = {name.strip() for name in names if name.strip()}
+    current = {membership.role_team.name: membership for membership in user.memberships}
+    for name, membership in current.items():
+        if name not in wanted:
+            session.delete(membership)
+    for name in wanted:
+        if name in current:
+            continue
+        role_team = session.scalars(select(RoleTeam).where(RoleTeam.name == name)).first()
+        if role_team is None:
+            role_team = RoleTeam(id=str(uuid4()), name=name)
+            session.add(role_team)
+            session.flush()
+        session.add(UserRoleTeam(user_id=user.id, role_team_id=role_team.id))
+    session.flush()
+
+
+def user_role_team_names(session: Session, user_id: str) -> set[str]:
+    """The role/team names `user_id` belongs to right now, read fresh from the database.
+
+    Never cached on the request or the session: a question asked right after an admin
+    changes this user's membership (same process, no new login, TC-018/TC-019) must see
+    the change, so this always re-queries rather than trusting a loaded relationship.
+    """
+    rows = session.execute(
+        select(RoleTeam.name)
+        .join(UserRoleTeam, UserRoleTeam.role_team_id == RoleTeam.id)
+        .where(UserRoleTeam.user_id == user_id)
+    ).scalars()
+    return set(rows)
+
+
+def is_document_eligible(
+    document_role_teams: Iterable[str], user_role_teams: Iterable[str]
+) -> bool:
+    """Whether a document tagged to `document_role_teams` may be retrieved for this user.
+
+    Eligible the moment the document shares at least one role/team with the user
+    (AC-008, TC-012): membership in every tag is never required. A document with no
+    role/team tag at all is never eligible; tagging is how a document becomes visible.
+    """
+    return bool(set(document_role_teams) & set(user_role_teams))
+
+
+def filter_eligible_documents(
+    documents: Iterable[Any],
+    user_role_teams: Iterable[str],
+    *,
+    role_teams: Any = lambda d: d.role_teams,
+) -> list[Any]:
+    """`documents` restricted to the ones `is_document_eligible` allows for this user.
+
+    The retrieval and citation steps of answering a question (AC-008, AC-009) should
+    call this (or `is_document_eligible` directly) before a document's content, or its
+    name, can reach the answer or its sources.
+    """
+    wanted = set(user_role_teams)
+    return [
+        document for document in documents if is_document_eligible(role_teams(document), wanted)
+    ]

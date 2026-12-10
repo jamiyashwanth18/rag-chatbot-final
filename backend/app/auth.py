@@ -122,7 +122,7 @@ def current_user(
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise _refused() from None
     user = session.get(User, key)
-    if user is None:
+    if user is None or not user.active:
         raise _refused()
     return user
 

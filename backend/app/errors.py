@@ -36,3 +36,10 @@ NOT_SIGNED_IN = ApiError(401, "Sign in first.")
 # POST /auth/sso/callback: the authorization code Entra ID gave the frontend could not
 # be exchanged for a token (invalid, expired or already used).
 SSO_EXCHANGE_FAILED = ApiError(400, "Could not exchange the authorization code.")
+
+# GET /admin/users and PATCH /admin/users/{id}: the signed-in user is authenticated but
+# is not an administrator.
+ADMIN_ACCESS_REQUIRED = ApiError(403, "Admin access required.")
+
+# PATCH /admin/users/{id}: no user with this id exists.
+USER_NOT_FOUND = ApiError(404, "No such user.")
