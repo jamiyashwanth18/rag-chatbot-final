@@ -5,9 +5,15 @@
 <!-- sdlc:auto:start endpoints -->
 | Method | Path | Handler | Source | Summary |
 |---|---|---|---|---|
-| POST | /auth/login | login | `backend/app/auth.py:130` | — |
-| GET | /auth/me | me | `backend/app/auth.py:138` | — |
-| GET | /health | health | `backend/app/main.py:88` | Liveness probe, and the only route here that is not a stub. |
+| GET | /admin/users | list_users | `backend/app/routers/admin_users.py:41` | — |
+| PATCH | /admin/users/{id} | update_user | `backend/app/routers/admin_users.py:50` | — |
+| POST | /auth/login | login | `backend/app/auth.py:200` | — |
+| POST | /auth/logout | logout | `backend/app/routers/auth.py:28` | — |
+| GET | /auth/me | me | `backend/app/auth.py:209` | — |
+| GET | /auth/me | me | `backend/app/routers/auth.py:42` | Reaching here at all already proves the session is still good: not signed out |
+| POST | /auth/sso/callback | sso_callback | `backend/app/routers/sso.py:32` | — |
+| GET | /auth/sso/login | sso_login | `backend/app/routers/sso.py:25` | Begin Entra ID OIDC sign-in by redirecting to the Microsoft authorize endpoint. |
+| GET | /health | health | `backend/app/main.py:93` | Liveness probe, and the only route here that is not a stub. |
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
@@ -16,20 +22,15 @@
 - DELETE /admin/documents/{id}
 - GET /admin/audit-logs
 - GET /admin/documents
-- GET /admin/users
-- GET /auth/sso/login
 - GET /conversations
 - GET /conversations/{id}
 - GET /documents
 - PATCH /admin/documents/{id}
-- PATCH /admin/users/{id}
 - POST /admin/documents/{id}/retry
-- POST /auth/logout
-- POST /auth/sso/callback
 - POST /chat
 - POST /documents
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `49453e6`
+Generated from commit `422b398`
 <!-- sdlc:auto:end source -->
