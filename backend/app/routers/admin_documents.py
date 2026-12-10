@@ -17,8 +17,13 @@ from app.database import get_db
 from app.errors import ADMIN_ACCESS_REQUIRED, DOCUMENT_NOT_FOUND, INVALID_ROLE_TEAM
 from app.models import Document, User
 from app.routers.admin_users import admin_user
-from app.schemas import DocumentRead, DocumentUpdateRequest
-from app.services import document_role_team_names, retry_ingestion, set_document_role_teams
+from app.schemas import DocumentDeleteResponse, DocumentRead, DocumentUpdateRequest
+from app.services import (
+    document_role_team_names,
+    remove_document,
+    retry_ingestion,
+    set_document_role_teams,
+)
 
 router = APIRouter(prefix="/admin/documents", tags=["Admin Documents"])
 
@@ -64,6 +69,28 @@ def update_document(
     session.commit()
     session.refresh(document)
     return _read(document)
+
+
+@router.delete(
+    "/{id}",
+    responses={
+        403: ADMIN_ACCESS_REQUIRED.openapi(),
+        404: DOCUMENT_NOT_FOUND.openapi(),
+    },
+)
+def delete_document(
+    id: str,
+    admin: Annotated[User, Depends(admin_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> DocumentDeleteResponse:
+    """Deletes the document named by `id` and its indexed chunks (AC-017).
+
+    Once deleted, the document no longer appears in GET /admin/documents and its
+    content no longer grounds or is cited in any answer. Raises `DOCUMENT_NOT_FOUND`
+    when `id` names no document.
+    """
+    remove_document(session, id)
+    return DocumentDeleteResponse()
 
 
 @router.post(

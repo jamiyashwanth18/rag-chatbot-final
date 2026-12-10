@@ -134,3 +134,12 @@ class DocumentUpdateRequest(ApiModel):
 
     name: str | None = None
     role_teams: list[str] | None = None
+
+
+class DocumentDeleteResponse(ApiModel):
+    """What DELETE /admin/documents/{id} returns: confirmation that the document and its
+    indexed chunks were removed, so its content is no longer eligible for retrieval
+    (AC-017).
+    """
+
+    deleted: bool = True

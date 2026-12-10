@@ -6,12 +6,14 @@ import Screen from "./AdminDocuments";
 const getMock = vi.fn();
 const patchMock = vi.fn();
 const postMock = vi.fn();
+const deleteMock = vi.fn();
 
 vi.mock("@/api/client", () => ({
   api: {
     GET: (...args: unknown[]) => getMock(...args),
     PATCH: (...args: unknown[]) => patchMock(...args),
     POST: (...args: unknown[]) => postMock(...args),
+    DELETE: (...args: unknown[]) => deleteMock(...args),
   },
 }));
 
@@ -31,6 +33,7 @@ describe("AdminDocuments", () => {
     getMock.mockReset();
     patchMock.mockReset();
     postMock.mockReset();
+    deleteMock.mockReset();
   });
 
   it("[AC-013] shows a loading state while the documents are being fetched", () => {
@@ -256,5 +259,110 @@ describe("AdminDocuments", () => {
     fireEvent.click(screen.getByTestId("discard-tags-btn"));
     expect(screen.getByTestId("tag-checkbox-Field Operations")).toBeChecked();
     expect(screen.getByTestId("save-tags-btn")).toBeDisabled();
+  });
+
+  it("[AC-017] deleting a document asks for confirmation before calling the delete endpoint", async () => {
+    const d = document();
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+
+    fireEvent.click(screen.getByTestId(`delete-btn-${d.id}`));
+    expect(screen.getByTestId("confirm-delete-btn")).toBeInTheDocument();
+    expect(deleteMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("cancel-delete-btn"));
+    expect(screen.queryByTestId("confirm-delete-btn")).not.toBeInTheDocument();
+    expect(deleteMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-017] confirming delete removes the document from the library and it is no longer listed", async () => {
+    const d = document();
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+    fireEvent.click(screen.getByTestId(`delete-btn-${d.id}`));
+
+    deleteMock.mockResolvedValueOnce({ data: { deleted: true }, error: undefined });
+    fireEvent.click(screen.getByTestId("confirm-delete-btn"));
+
+    await waitFor(() =>
+      expect(deleteMock).toHaveBeenCalledWith(
+        "/admin/documents/{id}",
+        expect.objectContaining({ params: { path: { id: d.id } } }),
+      ),
+    );
+    const flash = await screen.findByTestId("delete-flash");
+    expect(flash).toHaveTextContent(
+      "Document deleted. It has been removed from the library and is no longer eligible for retrieval.",
+    );
+    expect(screen.queryByTestId(`document-row-${d.id}`)).not.toBeInTheDocument();
+  });
+
+  it("[AC-017] shows an error and keeps the document listed when deletion fails", async () => {
+    const d = document();
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+    fireEvent.click(screen.getByTestId(`delete-btn-${d.id}`));
+
+    deleteMock.mockResolvedValueOnce({ data: undefined, error: { detail: "nope" } });
+    fireEvent.click(screen.getByTestId("confirm-delete-btn"));
+
+    const alert = await screen.findByTestId("delete-error");
+    expect(alert).toHaveTextContent("Could not delete that document. Try again.");
+    expect(screen.getByTestId(`document-row-${d.id}`)).toBeInTheDocument();
+  });
+
+  it("[AC-017] editing a document's name and saving sends the new name to the API", async () => {
+    const d = document({ name: "Old procedure.pdf", roleTeams: [] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+
+    fireEvent.change(screen.getByTestId("document-name-input"), {
+      target: { value: "Updated procedure.pdf" },
+    });
+    expect(screen.getByTestId("save-tags-btn")).not.toBeDisabled();
+
+    const updated = { ...d, name: "Updated procedure.pdf" };
+    patchMock.mockResolvedValueOnce({ data: updated, error: undefined });
+    fireEvent.click(screen.getByTestId("save-tags-btn"));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith(
+        "/admin/documents/{id}",
+        expect.objectContaining({
+          params: { path: { id: d.id } },
+          body: { roleTeams: [], name: "Updated procedure.pdf" },
+        }),
+      ),
+    );
+  });
+
+  it("[AC-018] refreshing the list reflects the latest indexed version after a re-upload completes", async () => {
+    const d = document({ status: "processing", uploadedAt: "2026-12-08T09:30:00Z" });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    expect(screen.getByTestId(`document-status-${d.id}`)).toHaveTextContent("processing");
+
+    const reIndexed = { ...d, status: "ready", uploadedAt: "2026-12-10T10:00:00Z" };
+    getMock.mockResolvedValueOnce({ data: { documents: [reIndexed] }, error: undefined });
+    fireEvent.click(screen.getByTestId("refresh-documents-btn"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId(`document-status-${d.id}`)).toHaveTextContent("ready"),
+    );
+    expect(screen.getByTestId(`document-row-${d.id}`)).toHaveTextContent("10 Dec 2026");
   });
 });

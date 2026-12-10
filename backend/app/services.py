@@ -279,6 +279,22 @@ def enqueue_ingestion(document_id: str) -> None:
     enqueue_document_ingestion(document_id)
 
 
+def remove_document(session: Session, document_id: str) -> None:
+    """Deletes the document named `document_id` and its tags (AC-017).
+
+    Once this commits, `document_id` no longer appears in GET /admin/documents and its
+    content can never again be retrieved or cited: its role/team tags cascade-delete
+    with it (`Document.tags`, delete-orphan), and its chunks (document_chunks, US-008)
+    cascade the same way once ingestion has created them. Raises `DOCUMENT_NOT_FOUND`
+    when `document_id` names no document, changing nothing.
+    """
+    document = session.get(Document, document_id)
+    if document is None:
+        raise DOCUMENT_NOT_FOUND.as_exception()
+    session.delete(document)
+    session.commit()
+
+
 def retry_ingestion(session: Session, document_id: str) -> Document:
     """Re-enqueues the document named `document_id` for ingestion (AC-021).
 

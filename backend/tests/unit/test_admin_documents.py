@@ -18,12 +18,13 @@ from app.ingestion import (
     parse_document,
     process_document,
 )
-from app.models import RoleTeam
+from app.models import Document, RoleTeam
 from app.services import (
     DOCUMENT_STATUS_QUEUED,
     create_document,
     document_role_team_names,
     filter_eligible_documents,
+    remove_document,
     retry_ingestion,
     set_document_role_teams,
 )
@@ -49,6 +50,18 @@ def _role_team(session: Session, name: str) -> RoleTeam:
     session.add(role_team)
     session.flush()
     return role_team
+
+
+def _valid_pdf_bytes() -> bytes:
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
 
 
 def test_ac014_assigns_tags_to_an_untagged_document(session: Session) -> None:
@@ -180,3 +193,97 @@ def test_ac021_retry_ingestion_rejects_an_unknown_document_id(session: Session) 
         retry_ingestion(session, "DOC-00000")
 
     assert excinfo.value.status_code == DOCUMENT_NOT_FOUND.status_code
+
+
+# --- Delete (US-006: AC-017) ------------------------------------------------------
+
+
+def test_ac017_deletes_a_document_and_its_tags(session: Session) -> None:
+    _role_team(session, "Finance")
+    document = create_document(
+        session, name="Internal-Policy.pdf", content=b"...", role_teams=["Finance"]
+    )
+    document_id = document.id
+
+    remove_document(session, document_id)
+
+    assert session.get(Document, document_id) is None
+
+
+def test_ac017_deleting_an_unknown_document_is_rejected(session: Session) -> None:
+    with pytest.raises(HTTPException) as excinfo:
+        remove_document(session, "doc-9999")
+
+    assert excinfo.value.status_code == DOCUMENT_NOT_FOUND.status_code
+
+
+def test_ac017_deleting_one_document_leaves_the_rest_of_the_library_unaffected(
+    session: Session,
+) -> None:
+    _role_team(session, "Ops")
+    kept = create_document(session, name="Incident-Runbook.pdf", content=b"...", role_teams=["Ops"])
+    other = create_document(session, name="Other-Doc.pdf", content=b"...", role_teams=["Ops"])
+
+    remove_document(session, other.id)
+
+    session.refresh(kept)
+    assert session.get(Document, kept.id) is not None
+    assert document_role_team_names(kept) == ["Ops"]
+
+
+# --- Replace/re-upload grounds on the latest version (US-006: AC-018) ------------
+
+
+def test_ac018_a_processed_replacement_supersedes_the_earlier_version(session: Session) -> None:
+    _role_team(session, "Finance")
+    original = create_document(
+        session, name="Refund-Policy.pdf", content=_valid_pdf_bytes(), role_teams=[]
+    )
+    process_document(session, original)
+    assert original.status == DOCUMENT_STATUS_READY
+
+    replacement = create_document(
+        session, name="Refund-Policy.pdf", content=_valid_pdf_bytes(), role_teams=[]
+    )
+    process_document(session, replacement)
+
+    assert replacement.status == DOCUMENT_STATUS_READY
+    assert session.get(Document, original.id) is None
+    assert session.get(Document, replacement.id) is not None
+
+
+def test_ac018_a_replacement_still_queued_or_processing_leaves_the_prior_version(
+    session: Session,
+) -> None:
+    original = create_document(
+        session, name="HR-Policy.pdf", content=_valid_pdf_bytes(), role_teams=[]
+    )
+    process_document(session, original)
+    assert original.status == DOCUMENT_STATUS_READY
+
+    replacement = create_document(
+        session, name="HR-Policy.pdf", content=_valid_pdf_bytes(), role_teams=[]
+    )
+
+    # Still queued: the replacement has not finished processing, so the prior
+    # version must not be touched yet (TC-044).
+    assert replacement.status == DOCUMENT_STATUS_QUEUED
+    assert session.get(Document, original.id) is not None
+
+
+def test_ac018_a_replacement_that_fails_processing_never_supersedes_the_original(
+    session: Session,
+) -> None:
+    original = create_document(
+        session, name="Safety-Guide.pdf", content=_valid_pdf_bytes(), role_teams=[]
+    )
+    process_document(session, original)
+    assert original.status == DOCUMENT_STATUS_READY
+
+    replacement = create_document(
+        session, name="Safety-Guide.pdf", content=b"not actually a pdf structure", role_teams=[]
+    )
+    process_document(session, replacement)
+
+    assert replacement.status == DOCUMENT_STATUS_FAILED
+    assert session.get(Document, original.id) is not None

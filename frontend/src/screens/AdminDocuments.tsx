@@ -17,6 +17,9 @@ type DocumentRead = components["schemas"]["DocumentRead"];
 const LOAD_FAILED_MESSAGE = "Could not load documents. Try again.";
 const SAVE_FAILED_MESSAGE = "Could not save that change. Try again.";
 const RETRY_FAILED_MESSAGE = "Could not retry that document. Try again.";
+const DELETE_FAILED_MESSAGE = "Could not delete that document. Try again.";
+const DELETE_SUCCESS_MESSAGE =
+  "Document deleted. It has been removed from the library and is no longer eligible for retrieval.";
 const HAIRLINE = "1px solid rgba(233,237,229,0.12)";
 const PANEL = "rgba(233,237,229,0.035)";
 
@@ -32,12 +35,17 @@ export default function Screen() {
   const [loadError, setLoadError] = React.useState("");
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<string[]>([]);
+  const [nameDraft, setNameDraft] = React.useState("");
   const [newTag, setNewTag] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState("");
   const [flash, setFlash] = React.useState("");
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
   const [retryError, setRetryError] = React.useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null);
+  const [deletingId, setDeletingId] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState("");
+  const [deleteFlash, setDeleteFlash] = React.useState("");
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -66,9 +74,12 @@ export default function Screen() {
   function selectDocument(document: DocumentRead) {
     setSelectedId(document.id);
     setDraft(document.roleTeams);
+    setNameDraft(document.name);
     setNewTag("");
     setSaveError("");
     setFlash("");
+    setConfirmDeleteId(null);
+    setDeleteError("");
   }
 
   function toggleTag(name: string) {
@@ -84,18 +95,22 @@ export default function Screen() {
     setNewTag("");
   }
 
+  const nameChanged = !!selected && nameDraft.trim() !== selected.name;
   const changed =
     !!selected &&
-    (draft.length !== selected.roleTeams.length ||
+    (nameChanged ||
+      draft.length !== selected.roleTeams.length ||
       draft.some((t) => !selected.roleTeams.includes(t)));
 
   async function saveTags() {
     if (!selected) return;
     setSaving(true);
     setSaveError("");
+    const body: { roleTeams: string[]; name?: string } = { roleTeams: draft };
+    if (nameChanged) body.name = nameDraft.trim();
     const { data, error } = await api.PATCH("/admin/documents/{id}", {
       params: { path: { id: selected.id } },
-      body: { roleTeams: draft },
+      body,
     });
     setSaving(false);
     if (error || !data) {
@@ -108,6 +123,25 @@ export default function Screen() {
         ? "Saved. This document has no team tag, so it will not be retrievable until it is tagged."
         : "Saved. This takes effect on the next query.",
     );
+  }
+
+  async function deleteDocument(document: DocumentRead) {
+    setDeletingId(document.id);
+    setDeleteError("");
+    const { data, error } = await api.DELETE("/admin/documents/{id}", {
+      params: { path: { id: document.id } },
+    });
+    setDeletingId(null);
+    if (error || !data) {
+      setDeleteError(DELETE_FAILED_MESSAGE);
+      return;
+    }
+    setDocuments((list) => (list ? list.filter((d) => d.id !== document.id) : list));
+    setConfirmDeleteId(null);
+    if (selectedId === document.id) {
+      setSelectedId(null);
+    }
+    setDeleteFlash(DELETE_SUCCESS_MESSAGE);
   }
 
   async function retryDocument(document: DocumentRead) {
@@ -140,18 +174,43 @@ export default function Screen() {
         backgroundColor: brand.backgroundColor,
       }}
     >
-      <header className="max-w-3xl">
-        <h1 className="text-[34px] leading-tight" style={{ fontFamily: brand.fontHeading }}>
-          Manage documents
-        </h1>
-        <p className="mt-3 text-base leading-relaxed" style={{ color: brand.neutralColor }}>
-          Every document uploaded so far, with its upload date, current processing status and the
-          role/team tags that control who can receive answers drawn from it.
-        </p>
+      <header className="flex max-w-3xl items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[34px] leading-tight" style={{ fontFamily: brand.fontHeading }}>
+            Manage documents
+          </h1>
+          <p className="mt-3 text-base leading-relaxed" style={{ color: brand.neutralColor }}>
+            Every document uploaded so far, with its upload date, current processing status and the
+            role/team tags that control who can receive answers drawn from it.
+          </p>
+        </div>
+        <button
+          type="button"
+          data-testid="refresh-documents-btn"
+          onClick={() => void load()}
+          className="h-9 shrink-0 rounded-md border px-3 text-sm"
+          style={{ border: HAIRLINE, borderRadius: brand.radius }}
+        >
+          Refresh
+        </button>
       </header>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <section>
+          {deleteFlash && (
+            <p
+              role="status"
+              data-testid="delete-flash"
+              className="mb-4 flex items-start gap-2 text-sm"
+            >
+              <Check
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+                style={{ color: brand.accentColor }}
+              />
+              {deleteFlash}
+            </p>
+          )}
           {retryError && (
             <p
               role="alert"
@@ -284,6 +343,20 @@ export default function Screen() {
                 <p className="mt-1 text-sm" style={{ color: brand.neutralColor }}>
                   {selected.status}
                 </p>
+                <p className="mt-4" style={label}>
+                  Document name
+                </p>
+                <input
+                  type="text"
+                  data-testid="document-name-input"
+                  value={nameDraft}
+                  onChange={(e) => {
+                    setFlash("");
+                    setNameDraft(e.target.value);
+                  }}
+                  className="mt-2 h-9 w-full rounded-md border bg-transparent px-3 text-[15px]"
+                  style={{ border: HAIRLINE, borderRadius: brand.radius }}
+                />
               </div>
 
               <div className="px-6 pb-6">
@@ -374,6 +447,7 @@ export default function Screen() {
                     data-testid="discard-tags-btn"
                     onClick={() => {
                       setDraft(selected.roleTeams);
+                      setNameDraft(selected.name);
                       setNewTag("");
                       setFlash("");
                     }}
@@ -383,6 +457,58 @@ export default function Screen() {
                   >
                     Discard changes
                   </button>
+                </div>
+
+                <div
+                  className="mt-6 border-t pt-5"
+                  style={{ borderColor: "rgba(233,237,229,0.12)" }}
+                >
+                  {deleteError && (
+                    <p role="alert" data-testid="delete-error" className="mb-3 text-sm">
+                      {deleteError}
+                    </p>
+                  )}
+                  {confirmDeleteId === selected.id ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <p className="text-sm" style={{ color: brand.neutralColor }}>
+                        Delete this document? It will be removed from the library and its content
+                        will no longer be eligible for retrieval.
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="confirm-delete-btn"
+                        onClick={() => void deleteDocument(selected)}
+                        disabled={deletingId === selected.id}
+                        className="h-9 rounded-md px-3 text-sm font-semibold disabled:opacity-40"
+                        style={{ backgroundColor: brand.accentColor, color: brand.backgroundColor }}
+                      >
+                        {deletingId === selected.id ? "Deleting..." : "Confirm delete"}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="cancel-delete-btn"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="h-9 rounded-md border px-3 text-sm"
+                        style={{ border: HAIRLINE, borderRadius: brand.radius }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`delete-btn-${selected.id}`}
+                      onClick={() => setConfirmDeleteId(selected.id)}
+                      className="h-9 rounded-md border px-3 text-sm"
+                      style={{
+                        border: HAIRLINE,
+                        borderRadius: brand.radius,
+                        color: brand.accentColor,
+                      }}
+                    >
+                      Delete document
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

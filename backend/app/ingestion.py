@@ -22,6 +22,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Document
@@ -77,6 +78,27 @@ def parse_document(name: str, content: bytes) -> bool:
         return False
 
 
+def _supersede_previous_versions(session: Session, document: Document) -> None:
+    """Retires any earlier document sharing `document`'s name, now that `document`
+    itself has finished processing (AC-018).
+
+    An admin replaces a document by uploading a new file under the same display
+    name (US-006); until the replacement is "ready" the prior version keeps
+    grounding and being cited (TC-044), but the moment this one finishes, the
+    earlier version(s) are deleted so only the latest indexed version remains
+    eligible for retrieval or citation (TC-043). An invalid replacement never
+    reaches here at all (it never gets created, TC-045), so the original is
+    untouched.
+    """
+    older = session.scalars(
+        select(Document).where(Document.name == document.name, Document.id != document.id)
+    ).all()
+    for other in older:
+        session.delete(other)
+    if older:
+        session.commit()
+
+
 def process_document(session: Session, document: Document) -> None:
     """Runs one document through ingestion, moving it queued -> processing -> ready or
     failed, and commits every transition as it happens (AC-020) so a status read mid-run
@@ -92,6 +114,8 @@ def process_document(session: Session, document: Document) -> None:
         success = False
     document.status = DOCUMENT_STATUS_READY if success else DOCUMENT_STATUS_FAILED
     session.commit()
+    if success:
+        _supersede_previous_versions(session, document)
 
 
 def _process_in_background(document_id: str) -> None:
