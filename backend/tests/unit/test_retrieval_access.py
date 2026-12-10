@@ -15,9 +15,13 @@ from sqlalchemy.orm import Session
 
 from app.auth import USER_ROLE, ensure_user, find_user
 from app.database import Base
+from app.models import RoleTeam
 from app.services import (
+    create_document,
+    document_role_team_names,
     filter_eligible_documents,
     is_document_eligible,
+    set_document_role_teams,
     set_role_team_memberships,
     user_role_team_names,
 )
@@ -101,3 +105,26 @@ def test_ac010_user_role_team_names_reflects_a_revoke_made_in_the_same_session(
 
     # TC-019: the revoke takes effect on the very next read, same session, no re-login.
     assert user_role_team_names(session, user.id) == {"Sales"}
+
+
+def test_ac016_updating_a_documents_tags_immediately_changes_its_eligibility(
+    session: Session, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DOCUMENTS_STORAGE_DIR", str(tmp_path))
+    monkeypatch.delenv("DOCUMENTS_S3_BUCKET", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    session.add(RoleTeam(id="rt-finance", name="Finance"))
+    session.add(RoleTeam(id="rt-legal", name="Legal"))
+    session.flush()
+    document = create_document(
+        session, name="Expense-Policy.pdf", content=b"...", role_teams=["Finance"]
+    )
+    assert is_document_eligible(document_role_team_names(document), ["Finance"]) is True
+
+    set_document_role_teams(session, document, ["Legal"])
+    session.commit()
+    session.refresh(document)
+
+    # TC-055: the old role loses access, the new role gains it, with no re-login.
+    assert is_document_eligible(document_role_team_names(document), ["Finance"]) is False
+    assert is_document_eligible(document_role_team_names(document), ["Legal"]) is True

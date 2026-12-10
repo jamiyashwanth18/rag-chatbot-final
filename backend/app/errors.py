@@ -49,3 +49,10 @@ USER_NOT_FOUND = ApiError(404, "No such user.")
 UNSUPPORTED_FILE_TYPE = ApiError(
     400, "Unsupported file type. Supported formats are PDF, Word (.doc/.docx) and plain text."
 )
+
+# PATCH /admin/documents/{id}: no document with this id exists.
+DOCUMENT_NOT_FOUND = ApiError(404, "No such document.")
+
+# PATCH /admin/documents/{id}: a given role/team tag does not name an existing
+# role/team (AC-016). The document's tags are left unchanged.
+INVALID_ROLE_TEAM = ApiError(400, "One or more role/team tags do not exist.")

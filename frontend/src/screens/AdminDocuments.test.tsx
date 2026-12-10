@@ -1,13 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import Screen from "./AdminDocuments";
 
 const getMock = vi.fn();
+const patchMock = vi.fn();
 
 vi.mock("@/api/client", () => ({
   api: {
     GET: (...args: unknown[]) => getMock(...args),
+    PATCH: (...args: unknown[]) => patchMock(...args),
   },
 }));
 
@@ -15,9 +17,9 @@ function document(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     id: crypto.randomUUID(),
     name: "Confined space entry procedure.pdf",
-    uploaded_at: "2026-12-08T09:30:00Z",
+    uploadedAt: "2026-12-08T09:30:00Z",
     status: "ready",
-    role_teams: [],
+    roleTeams: [],
     ...overrides,
   };
 }
@@ -25,6 +27,7 @@ function document(overrides: Partial<Record<string, unknown>> = {}) {
 describe("AdminDocuments", () => {
   beforeEach(() => {
     getMock.mockReset();
+    patchMock.mockReset();
   });
 
   it("[AC-013] shows a loading state while the documents are being fetched", () => {
@@ -67,5 +70,121 @@ describe("AdminDocuments", () => {
     expect(row).toHaveTextContent("Hydrant flow test manual.docx");
     expect(row).toHaveTextContent("8 Dec 2026");
     expect(screen.getByTestId(`document-status-${d.id}`)).toHaveTextContent("processing");
+  });
+
+  it("[AC-014] shows an untagged document as having no team tagged", async () => {
+    const d = document({ roleTeams: [] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+
+    expect(await screen.findByTestId(`document-tags-${d.id}`)).toHaveTextContent("No team tagged");
+  });
+
+  it("[AC-014] selecting a document opens an editor with its current tags checked", async () => {
+    const d = document({ roleTeams: ["Field Operations", "Safety and Compliance"] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+
+    const editor = screen.getByTestId("tag-editor");
+    expect(editor).toHaveTextContent(d.name);
+    expect(screen.getByTestId("tag-checkbox-Field Operations")).toBeChecked();
+    expect(screen.getByTestId("tag-checkbox-Safety and Compliance")).toBeChecked();
+  });
+
+  it("[AC-014] assigns a new role/team tag to a document and saves it via the API", async () => {
+    const d = document({ roleTeams: [] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+
+    fireEvent.change(screen.getByTestId("new-tag-input"), {
+      target: { value: "Field Operations" },
+    });
+    fireEvent.click(screen.getByTestId("add-tag-btn"));
+    expect(screen.getByTestId("tag-checkbox-Field Operations")).toBeChecked();
+    expect(screen.getByTestId("save-tags-btn")).not.toBeDisabled();
+
+    const updated = { ...d, roleTeams: ["Field Operations"] };
+    patchMock.mockResolvedValueOnce({ data: updated, error: undefined });
+    fireEvent.click(screen.getByTestId("save-tags-btn"));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith(
+        "/admin/documents/{id}",
+        expect.objectContaining({
+          params: { path: { id: d.id } },
+          body: { roleTeams: ["Field Operations"] },
+        }),
+      ),
+    );
+    const flash = await screen.findByTestId("save-flash");
+    expect(flash).toHaveTextContent("Saved. This takes effect on the next query.");
+  });
+
+  it("[AC-016] updates a document's tags and saves the change so later queries respect it", async () => {
+    const d = document({ roleTeams: ["Field Operations"] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+
+    fireEvent.click(screen.getByTestId("tag-checkbox-Field Operations"));
+    expect(screen.getByTestId("save-tags-btn")).not.toBeDisabled();
+
+    const updated = { ...d, roleTeams: [] };
+    patchMock.mockResolvedValueOnce({ data: updated, error: undefined });
+    fireEvent.click(screen.getByTestId("save-tags-btn"));
+
+    await waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith(
+        "/admin/documents/{id}",
+        expect.objectContaining({
+          params: { path: { id: d.id } },
+          body: { roleTeams: [] },
+        }),
+      ),
+    );
+    const flash = await screen.findByTestId("save-flash");
+    expect(flash).toHaveTextContent(
+      "Saved. This document has no team tag, so it will not be retrievable until it is tagged.",
+    );
+  });
+
+  it("[AC-016] shows an error and leaves the editor open when saving tags fails", async () => {
+    const d = document({ roleTeams: ["Field Operations"] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+    fireEvent.click(screen.getByTestId("tag-checkbox-Field Operations"));
+
+    patchMock.mockResolvedValueOnce({ data: undefined, error: { detail: "nope" } });
+    fireEvent.click(screen.getByTestId("save-tags-btn"));
+
+    const alert = await screen.findByTestId("save-error");
+    expect(alert).toHaveTextContent("Could not save that change. Try again.");
+  });
+
+  it("[AC-016] discarding changes restores the document's last saved tags", async () => {
+    const d = document({ roleTeams: ["Field Operations"] });
+    getMock.mockResolvedValueOnce({ data: { documents: [d] }, error: undefined });
+
+    render(<Screen />);
+    await screen.findByTestId("documents-list");
+    fireEvent.click(screen.getByTestId(`document-row-${d.id}`));
+    fireEvent.click(screen.getByTestId("tag-checkbox-Field Operations"));
+    expect(screen.getByTestId("tag-checkbox-Field Operations")).not.toBeChecked();
+
+    fireEvent.click(screen.getByTestId("discard-tags-btn"));
+    expect(screen.getByTestId("tag-checkbox-Field Operations")).toBeChecked();
+    expect(screen.getByTestId("save-tags-btn")).toBeDisabled();
   });
 });

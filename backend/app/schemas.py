@@ -116,3 +116,18 @@ class DocumentListResponse(ApiModel):
     """
 
     documents: list[DocumentRead]
+
+
+class DocumentUpdateRequest(ApiModel):
+    """Body of PATCH /admin/documents/{id}.
+
+    `role_teams` is the full, replacement set of role/team tags (role_teams.name) for
+    this document: omitting the field leaves the current tags as they are, while
+    supplying a list (including an empty one) replaces them outright. A name that is
+    not an existing role/team is rejected and the document's tags are left unchanged
+    (AC-014, AC-016). `name` lets an admin correct the document's display name; omitting
+    it leaves it as it is.
+    """
+
+    name: str | None = None
+    role_teams: list[str] | None = None

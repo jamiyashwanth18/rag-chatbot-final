@@ -24,7 +24,7 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.errors import UNSUPPORTED_FILE_TYPE
+from app.errors import INVALID_ROLE_TEAM, UNSUPPORTED_FILE_TYPE
 from app.models import Document, DocumentRoleTeam, RoleTeam, User, UserRoleTeam
 from app.storage import is_supported_file, store_document
 
@@ -237,6 +237,33 @@ def _tag_document(session: Session, document: Document, names: Iterable[str]) ->
             session.add(role_team)
             session.flush()
         session.add(DocumentRoleTeam(document_id=document.id, role_team_id=role_team.id))
+    session.flush()
+
+
+def set_document_role_teams(session: Session, document: Document, names: Iterable[str]) -> None:
+    """Makes `document`'s tags exactly these role/team names (US-005: AC-014, AC-016).
+
+    Unlike a user's membership (`set_role_team_memberships`), a name that names no
+    existing role/team is never auto-created here: it raises `INVALID_ROLE_TEAM` and
+    leaves `document`'s tags exactly as they were, so a typo in an admin's update can
+    never silently create a tag nobody can ever grant a user (AC-016). An empty list is
+    a valid update: it untags the document outright, which makes it unretrievable by any
+    non-admin user from the next query on (AC-015).
+    """
+    wanted = {name.strip() for name in names if name.strip()}
+    found = {
+        role_team.name: role_team
+        for role_team in session.scalars(select(RoleTeam).where(RoleTeam.name.in_(wanted))).all()
+    }
+    missing = wanted - set(found)
+    if missing:
+        raise INVALID_ROLE_TEAM.as_exception()
+    current_names = {tag.role_team.name for tag in document.tags}
+    for tag in list(document.tags):
+        if tag.role_team.name not in wanted:
+            session.delete(tag)
+    for name in wanted - current_names:
+        session.add(DocumentRoleTeam(document_id=document.id, role_team_id=found[name].id))
     session.flush()
 
 

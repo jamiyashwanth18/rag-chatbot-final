@@ -17,7 +17,7 @@ from sqlalchemy import inspect
 
 from app import auth
 from app.database import DATABASE_URL, engine
-from app.routers import admin_users, documents, sso
+from app.routers import admin_documents, admin_users, documents, sso
 from app.routers import auth as session_auth
 from app.seed import seed_from_env
 from app.services import configured_services
@@ -89,6 +89,7 @@ app.include_router(sso.router)
 app.include_router(admin_users.router)
 app.include_router(session_auth.router)
 app.include_router(documents.router)
+app.include_router(admin_documents.router)
 
 
 @app.get("/health")
